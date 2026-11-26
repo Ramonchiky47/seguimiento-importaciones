@@ -13,6 +13,7 @@ const GRUPOS: { label: string; tabs: Tab[] }[] = [
       { href: "/track/mi-dia", label: "Mi día" },
       { href: "/track/tablero", label: "Tablero" },
       { href: "/track/operaciones", label: "Operaciones Marítima" },
+      { href: "/track/terrestre-internacional", label: "Operaciones Terrestre Internacional" },
       { href: "/track/embarques", label: "Embarques" },
       { href: "/track/viajes", label: "Por viaje" },
     ],
