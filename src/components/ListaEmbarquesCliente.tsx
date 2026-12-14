@@ -84,7 +84,7 @@ function Tarjeta({ e }: { e: Embarque }) {
           <Dato t="Salida estimada (ETD)">{e.etd && fc(e.etd)}</Dato>
           <Dato t="Zarpe real">{e.atd && fc(e.atd)}</Dato>
           <Dato t="Llegada estimada (ETA)">{e.eta && fc(e.eta)}</Dato>
-          <Dato t="Arribo">{e.ata && fc(e.ata)}</Dato>
+          <Dato t={e.arriboPorConfirmar ? "Arribo (por confirmar)" : "Arribo"}>{e.ata && fc(e.ata)}</Dato>
           <Dato t="Transbordo">{e.transbordos.join(", ")}</Dato>
           <Dato t="Documentos">{e.documentos}</Dato>
           <Dato t="Último evento de la naviera">{e.eventoNaviera}</Dato>

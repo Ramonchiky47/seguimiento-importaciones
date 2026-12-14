@@ -51,7 +51,7 @@ export default async function PortalCliente({ params }: { params: Promise<{ clie
     });
   });
   es.filter((e) => e.estado === "transito" && e.eta && e.eta < hoy).forEach((e) =>
-    avisos.push({ tipo: "warn", etiqueta: "Arribo", texto: `${e.booking}${e.buque ? ` (${e.buque})` : ""} tenía llegada el ${fc(e.eta)}. Estamos confirmando el arribo con la naviera.` }),
+    avisos.push({ tipo: "warn", etiqueta: "Arribo", texto: `${e.booking}${e.buque ? ` (${e.buque})` : ""} tenía llegada estimada el ${fc(e.eta)}. Estamos confirmando el arribo con la naviera.` }),
   );
 
   // Próximas llegadas por fecha y buque.

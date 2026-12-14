@@ -28,6 +28,8 @@ export type FilaPortal = {
   tr: { lugar?: string }[] | null;
   ue: string | null;
   uef: string | null;
+  nr?: boolean | null; // hay rastreo de la naviera
+  nata?: string | null; // arribo reportado por la naviera
 };
 
 export type EstadoCliente = "zarpar" | "transito" | "puerto" | "cierre" | "cerrado";
@@ -49,6 +51,7 @@ export type Embarque = {
   atd: string | null;
   eta: string | null;
   ata: string | null;
+  arriboPorConfirmar: boolean; // la fecha de arribo es la ETA, aún sin confirmar por la naviera
   ultimoDiaLibre: string | null;
   diasLibres: number | null;
   diasRestantes: number | null;
@@ -118,8 +121,16 @@ export function armarEmbarque(x: FilaPortal, hoy: string): Embarque {
   const rv = fecha(x.rv);
   const en = fecha(x.en);
   const uef = fecha(x.uef);
-  // La vista rellena el arribo con la ETA: solo cuenta si ya pasó.
+  // La ETA es una fecha estimada, no la llegada. Cargolink llena el arribo (ATA) con la
+  // misma fecha que la ETA, así que solo cuenta como arribo si ya pasó y, cuando la
+  // naviera rastrea el embarque, si ella misma reporta el arribo (o ya hubo
+  // revalidación / regreso del vacío, que solo ocurren después de llegar).
+  const nata = fecha(x.nata ?? null);
+  if (nata && nata <= hoy) ata = nata;
+  // Sin confirmar: el ATA es la misma ETA y nadie lo ha confirmado (naviera, revalidación o vacío).
+  const porConfirmar = Boolean(ata && !nata && !rev && !rv && (!eta || ata === eta));
   if (ata && ata > hoy) ata = null;
+  if (ata && porConfirmar && ata >= hoy) ata = null; // el día de la ETA todavía no es llegada
   if (atd && atd > hoy) {
     etd = etd ?? atd;
     atd = null;
@@ -157,7 +168,13 @@ export function armarEmbarque(x: FilaPortal, hoy: string): Embarque {
     t.push(`Zarpó de ${o} el ${fc(atd)} a bordo del ${bq || "buque asignado"}${trans.length ? `, con transbordo en ${trans[0]}` : ""}.`);
     if (eta) {
       const n = difDias(eta, hoy);
-      t.push(n > 0 ? `Llega a ${d} el ${fc(eta)}, en ${dias(n)}.` : `Su llegada a ${d} estaba prevista el ${fc(eta)}; estamos confirmando el arribo con la naviera.`);
+      t.push(
+        n > 0
+          ? `Llegada estimada a ${d}: ${fc(eta)}, en ${dias(n)}.`
+          : n === 0
+            ? `Su llegada estimada a ${d} es hoy, ${fc(eta)}; la confirmamos en cuanto la naviera reporte el arribo.`
+            : `Su llegada estimada a ${d} era el ${fc(eta)}; estamos confirmando el arribo con la naviera.`,
+      );
     }
     if (nav && en && eventoValido && eta && en !== eta) {
       const dd = difDias(en, eta);
@@ -166,7 +183,11 @@ export function armarEmbarque(x: FilaPortal, hoy: string): Embarque {
     if (th && tm) t.push("Los documentos de liberación (telex) ya están listos para cuando arribe.");
     else if (th || tm) t.push("Ya tenemos parte de los documentos de liberación; esperamos el resto antes del arribo.");
   } else {
-    t.push(`Arribó a ${d} el ${fc(ata)}${bq ? ` en el ${bq}` : ""}.`);
+    t.push(
+      porConfirmar
+        ? `Su llegada estimada a ${d} era el ${fc(ata)}${bq ? ` en el ${bq}` : ""}; estamos confirmando el arribo con la naviera.`
+        : `Arribó a ${d} el ${fc(ata)}${bq ? ` en el ${bq}` : ""}.`,
+    );
     if (estado === "cerrado") t.push(`El contenedor vacío se devolvió el ${fc(rv)}. Embarque concluido.`);
     else if (estado === "cierre")
       t.push(`Los días libres terminaron el ${fc(udl)}. Estamos confirmando la devolución del contenedor vacío para cerrar el embarque.`);
@@ -176,7 +197,9 @@ export function armarEmbarque(x: FilaPortal, hoy: string): Embarque {
       else t.push("Estamos liberando los documentos con la naviera para revalidar.");
       if (udl) {
         const n = difDias(udl, hoy);
-        t.push(`Tienes ${x.dl ?? ""} días libres: el último es el ${fc(udl)}${n > 0 ? ` (quedan ${dias(n)})` : " (hoy)"}.`);
+        t.push(
+          `Tienes ${x.dl ?? ""} días libres: el último ${porConfirmar ? "estimado " : ""}es el ${fc(udl)}${n > 0 ? ` (quedan ${dias(n)})` : " (hoy)"}${porConfirmar ? "; lo ajustamos al confirmar el arribo" : ""}.`,
+        );
       }
     }
   }
@@ -204,6 +227,7 @@ export function armarEmbarque(x: FilaPortal, hoy: string): Embarque {
     atd,
     eta,
     ata,
+    arriboPorConfirmar: Boolean(ata && porConfirmar),
     ultimoDiaLibre: udl,
     diasLibres: x.dl,
     diasRestantes,
