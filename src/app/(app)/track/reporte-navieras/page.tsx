@@ -191,7 +191,7 @@ export default async function ReporteNavierasPage({ searchParams }: { searchPara
     <main className="mx-auto max-w-7xl space-y-4 px-6 py-6">
       {!r || !elegida ? (
         <p className="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-          Todavía no hay reporte: se genera al terminar el rastreo de navieras (7 PM).
+          Todavía no hay reporte: se genera al terminar el rastreo de navieras (8 AM, 11 AM y 3 PM).
         </p>
       ) : (
         <>

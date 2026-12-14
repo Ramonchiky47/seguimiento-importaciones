@@ -912,7 +912,7 @@ type CorreoBooking = {
 };
 
 // Correo con instrucciones del booking junto a "Cambio interactivo". Se actualiza solo:
-// el agente de correos (9, 15 y 22 h) reescribe info_correos al encontrar algo nuevo.
+// el agente de correos (8, 11 y 15 h) reescribe info_correos al encontrar algo nuevo.
 // Si el zarpe o la ETA del correo no coinciden con Cargolink, se marca en ámbar.
 function BotonCorreo({ correo, op }: { correo: CorreoBooking; op: Operacion }) {
   const d = correo.datos ?? {};
@@ -2479,7 +2479,7 @@ async function leerTrackingNaviera(idBooking: number) {
   return { tracking: (tr.data as TrackingNaviera | null) ?? null, solicitud: (so.data as SolicitudTracking | null) ?? null };
 }
 
-// Lo que dice la naviera: el último dato registrado (rastreo de las 7 PM o
+// Lo que dice la naviera: el último dato registrado (rastreo de las 8, 11 o 15 h, o
 // consultas anteriores). Solo se consulta de nuevo con "Actualizar desde…".
 export function NavieraSeccion({
   idBooking,

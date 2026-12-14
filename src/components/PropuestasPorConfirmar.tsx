@@ -121,7 +121,7 @@ const TIPOS: { tipo: Propuesta["tipo"]; titulo: string; accion: string; ayuda: s
     ayuda:
       "El buque todavía no llega: la naviera no reporta el arribo. La fecha propuesta es una ETA estimada, no una ATA. Cargolink tiene ATA capturada antes de tiempo (los días libres corren desde una fecha que no ha pasado): bórrala o cámbiala en Cargolink.",
   },
-  { tipo: "eta_naviera", titulo: "ETA según la naviera", accion: "Guardar ETA de la naviera", ayuda: "Los agentes consultan a las navieras a las 7 PM (o desde el detalle) y la ETA no coincide con Cargolink." },
+  { tipo: "eta_naviera", titulo: "ETA según la naviera", accion: "Guardar ETA de la naviera", ayuda: "Los agentes consultan a las navieras a las 8 AM, 11 AM y 3 PM (o desde el detalle) y la ETA no coincide con Cargolink." },
   {
     tipo: "eta_naviera_info",
     titulo: "ETA de la naviera distinta · etapa finalizada",
