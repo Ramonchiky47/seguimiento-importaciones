@@ -5,6 +5,10 @@ import { sesionPortal } from "@/lib/portalSesion";
 import { hoyMexico } from "@/lib/track";
 import { armarEmbarque, difDias, fc, narrativa, type FilaPortal } from "@/lib/portalClientes";
 import { PortalClienteVista } from "@/components/ListaEmbarquesCliente";
+import { ExportarEmbarquesCliente } from "@/components/ExportarEmbarquesCliente";
+
+// Clientes con botón de exportar (por ahora solo Helvex, 14 dic 2026).
+const CON_EXPORTAR = new Set(["helvex"]);
 
 export const dynamic = "force-dynamic";
 
@@ -74,13 +78,16 @@ export default async function PortalCliente({ params }: { params: Promise<{ clie
           <p className="text-xs font-semibold tracking-[0.08em] text-slate-500 uppercase dark:text-slate-400">Embarques activos al {fc(hoy)}</p>
           <h1 className="text-3xl font-bold text-balance">{info.nombre_visible}</h1>
         </div>
-        {ejecutivo && (
-          <div className="text-sm sm:text-right">
-            <span className="text-slate-500 dark:text-slate-400">Tu ejecutivo de cuenta</span>
-            <br />
-            <b>{ejecutivo}</b>
-          </div>
-        )}
+        <div className="flex flex-wrap items-end gap-4">
+          {ejecutivo && (
+            <div className="text-sm sm:text-right">
+              <span className="text-slate-500 dark:text-slate-400">Tu ejecutivo de cuenta</span>
+              <br />
+              <b>{ejecutivo}</b>
+            </div>
+          )}
+          {CON_EXPORTAR.has(info.clave) && <ExportarEmbarquesCliente embarques={es} cliente={info.nombre_visible} hoy={hoy} />}
+        </div>
       </div>
 
       <PortalClienteVista embarques={es}>
