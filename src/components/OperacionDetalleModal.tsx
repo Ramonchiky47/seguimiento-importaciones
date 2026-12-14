@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { ESTADOS, explicarPropuestaDias, fechaCorta, hoyMexico, type EstadoHito } from "@/lib/track";
+import { ESTADOS, explicarPropuestaDias, fechaCorta, hoyMexico, type EstadoHito, ataReal } from "@/lib/track";
 import { NavieraDialog } from "@/components/NavieraDialog";
 import { VerCorreo, type Evidencia } from "@/components/VerCorreo";
 import { PropuestoCelda } from "@/components/PropuestoCelda";
@@ -630,7 +630,7 @@ export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean })
                             const vineta = h === atdHito || Boolean(grupo);
                             const e = ESTADOS[h.estado] ?? ESTADOS.en_tiempo;
                             // Semáforo por fecha límite en Tránsito y Arribo (días libres y vacío conservan su estado).
-                            const sem = op && [2, 3, 4, 5, 6, 7, 8].includes(h.orden) && h.orden !== 2 ? semaforo(h, (op.ata as string | null) ?? null) : null;
+                            const sem = op && [2, 3, 4, 5, 6, 7, 8].includes(h.orden) && h.orden !== 2 ? semaforo(h, ataReal(op.ata)) : null;
                             const etapa = ETAPAS_CARGOLINK[ETAPA_POR_HITO[h.orden]];
                             const movEtapa = etapa ? datos[etapa.mov] : undefined;
                             // Finalizada: se puede corregir si Cargolink permite liberarla.

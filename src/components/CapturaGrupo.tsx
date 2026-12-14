@@ -9,7 +9,7 @@
 // edición. Los avisos solo cuentan como hechos al finalizarse (sin notificar).
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { fechaCorta, hoyMexico } from "@/lib/track";
+import { ataReal, fechaCorta, hoyMexico } from "@/lib/track";
 import { guardarEtapaCargolink } from "@/app/(app)/operaciones-maritima/actions";
 import type { Propuesto } from "@/lib/propuestoHito";
 
@@ -63,7 +63,7 @@ export function semaforo(h: HitoGrupo, ata: string | null, hoy = hoyMexico()): S
 export function resumenGrupo(grupo: string, op: Op): { texto: string; clase: string } {
   const hoy = hoyMexico();
   const eta = fecha(op.eta);
-  const ata = fecha(op.ata);
+  const ata = ataReal(op.ata, hoy);
   if (grupo === "Transito") {
     if (ata) return { texto: `ETA ${fechaCorta(eta)} · arribó ${fechaCorta(ata)}`, clase: "text-green-700 dark:text-green-400" };
     if (!eta) return { texto: "Sin ETA: captúrala para calcular las fechas límite", clase: "text-violet-700 dark:text-violet-300" };
@@ -286,7 +286,7 @@ export function CapturaTransito({
   propuestos?: Record<number, Propuesto[]>;
 }) {
   const h = (orden: number) => hitos.find((x) => x.orden === orden);
-  const ata = fecha(op.ata) || null;
+  const ata = ataReal(op.ata);
   const sem = (orden: number) => {
     const x = h(orden);
     return x ? semaforo(x, ata) : undefined;
@@ -450,8 +450,8 @@ export function CapturaArribo({
   const conVacio = h(10) ? h(10)!.estado !== "no_aplica" : false;
   const avisoHecho = Boolean(h(8)?.hecho);
   const { guardar, error, pending } = useGuardar(idBooking, String(op.no_booking ?? ""), onGuardado);
-  const semAta = h(7) ? semaforo(h(7)!, ataIni || null) : undefined;
-  const semAviso = h(8) ? semaforo(h(8)!, ataIni || null) : undefined;
+  const semAta = h(7) ? semaforo(h(7)!, ataReal(ataIni)) : undefined;
+  const semAviso = h(8) ? semaforo(h(8)!, ataReal(ataIni)) : undefined;
 
   const enviar = () => {
     const pasos: Paso[] = [];
@@ -526,7 +526,7 @@ export function CapturaArribo({
             label="③ Regreso de vacío"
             valor={vacio}
             onCambiar={setVacio}
-            sem={h(10) ? semaforo(h(10)!, ataIni || null) : undefined}
+            sem={h(10) ? semaforo(h(10)!, ataReal(ataIni)) : undefined}
             cierre={{ mov: movVacio, cambio: Boolean(vacio) && vacio !== vacioIni, marcado: finVacio, onCambiar: setFinVacio }}
             ayuda={`Límite: último día libre${h(10)?.fecha_plan ? ` (${fechaCorta(h(10)?.fecha_plan)})` : ""}`}
           />

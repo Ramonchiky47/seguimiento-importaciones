@@ -39,6 +39,13 @@ export function hoyMexico(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
 }
 
+// Arribo real: la ETA es estimada; solo el ATA capturado cuenta como arribo, y solo si su
+// fecha ya llegó (Cargolink deja el ATA igual a la ETA a futuro). Ramón, 14 dic 2026.
+export function ataReal(v: unknown, hoy = hoyMexico()): string | null {
+  const s = typeof v === "string" ? v.slice(0, 10) : "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !s.startsWith("0000") && s <= hoy ? s : null;
+}
+
 // Estilo de tarjeta-filtro (igual que Operaciones Marítima / Pricing).
 export const TONO_TARJETA = {
   neutro: "bg-white border-slate-200",
