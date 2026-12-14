@@ -120,8 +120,20 @@ export async function GET(request: Request) {
   };
   // Una ATA solo es arribo si ya pasó: con fecha futura el buque no ha llegado (es una ETA estimada).
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+  // Días libres van en la etapa ATA: guardarlos antes del arribo deja la ATA copiada de la
+  // ETA (fecha futura) "en edición" como si el buque ya hubiera llegado (14 dic 2026).
+  const idsDias = [...new Set(todas.filter((p) => p.tipo === "dias").map((p) => p.id_booking))];
+  const ataPorBooking = new Map<number, string>();
+  if (idsDias.length) {
+    const { data: ops } = await supabase.from("operaciones_maritima").select("id_booking, ata").in("id_booking", idsDias);
+    for (const o of (ops ?? []) as { id_booking: number; ata: string | null }[]) if (o.ata) ataPorBooking.set(o.id_booking, String(o.ata).slice(0, 10));
+  }
+  const sinArribo = (p: Propuesta) => {
+    const ata = ataPorBooking.get(p.id_booking);
+    return !ata || ata > hoy;
+  };
   const lista = todas.filter((p) =>
-    deOtroViaje(p) || (p.tipo === "ata_naviera" && p.valor.slice(0, 10) > hoy)
+    deOtroViaje(p) || (p.tipo === "ata_naviera" && p.valor.slice(0, 10) > hoy) || (p.tipo === "dias" && sinArribo(p))
       ? false
       : p.tipo === "eta_naviera_info"
         ? liberable(p, limites.get(p.id_booking))
