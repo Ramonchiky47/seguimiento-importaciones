@@ -1,6 +1,6 @@
 // Sincronización de Importaciones con Cargolink ("Actualizar referencias"):
 // la usan el botón de la pantalla (con la sesión del usuario) y la carga
-// programada de 2 PM y 7 PM (/api/cron/importaciones, con la clave de
+// programada de 8 AM, 11 AM y 3 PM (/api/cron/importaciones, con la clave de
 // servicio). Sin "use server": no se expone como acción al navegador.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {

@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 50;
 
-// Cambios hechos en Cargolink que detecta la carga programada de 2 PM y 7 PM
+// Cambios hechos en Cargolink que detecta la carga programada de 8 AM, 11 AM y 3 PM
 // (sincronizar.py compara contra lo que ya tenía la app). La ve todo Operaciones;
 // con clientes asignados, solo los suyos (RLS).
 type Cambio = {
@@ -97,7 +97,7 @@ export default async function CambiosCargolinkPage({
   return (
     <main className="mx-auto max-w-7xl space-y-4 px-6 py-6">
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Cambios hechos en Cargolink que detecta la carga de 2 PM y 7 PM. Cargolink no informa quién hizo el cambio;
+        Cambios hechos en Cargolink que detecta la carga de 8 AM, 11 AM y 3 PM. Cargolink no informa quién hizo el cambio;
         &quot;Fecha en Cargolink&quot; es la hora del movimiento de la etapa.
       </p>
 

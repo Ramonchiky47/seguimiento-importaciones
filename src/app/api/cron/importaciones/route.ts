@@ -10,7 +10,7 @@ export const maxDuration = 300;
 const MAX_POR_CORRIDA = 120;
 
 // "Actualizar referencias" de Importaciones, programado en vercel.json a las
-// 2 PM y 7 PM (hora de CDMX). Vercel manda Authorization: Bearer CRON_SECRET.
+// 8 AM, 11 AM y 3 PM (hora de CDMX). Vercel manda Authorization: Bearer CRON_SECRET.
 export async function GET(request: Request) {
   const secreto = process.env.CRON_SECRET;
   if (!secreto) return Response.json({ ok: false, error: "Falta CRON_SECRET en el servidor." }, { status: 500 });
