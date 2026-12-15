@@ -4,12 +4,12 @@
 // Mismas reglas que ~/Agentes/operaciones_maritima/navieras.py.
 
 // buque_carrier de Cargolink -> naviera con agente de rastreo.
-const POR_CARRIER: Record<string, string> = { "157": "MSC", "1497": "Maersk", "1419": "Yang Ming", "2129": "ZIM", "1387": "ZIM", "271": "Evergreen", "1894": "Evergreen", "29": "CMA CGM", "5": "ONE", "4": "COSCO", "214": "Wan Hai", "31": "Hapag-Lloyd", "3403": "PIL" };
+const POR_CARRIER: Record<string, string> = { "157": "MSC", "1497": "Maersk", "1419": "Yang Ming", "2129": "ZIM", "1387": "ZIM", "271": "Evergreen", "1894": "Evergreen", "29": "CMA CGM", "5": "ONE", "4": "COSCO", "214": "Wan Hai", "31": "Hapag-Lloyd", "3403": "PIL", "30": "OOCL" };
 // Nombres de los agentes de la Mac (tracking_navieras.py), en el orden en que se consultan.
-export const AGENTES_RASTREO = ["MSC", "MAERSK", "YANG MING", "EVERGREEN", "TS LINES", "SINOKOR", "CMA CGM", "ONE", "COSCO", "WAN HAI", "PIL", "RCL", "EMIRATES", "ZIM", "HAPAG-LLOYD"];
+export const AGENTES_RASTREO = ["MSC", "MAERSK", "YANG MING", "EVERGREEN", "TS LINES", "SINOKOR", "CMA CGM", "ONE", "COSCO", "WAN HAI", "PIL", "RCL", "OOCL", "EMIRATES", "ZIM", "HAPAG-LLOYD"];
 export const tituloAgente = (n: string) => (n.length <= 3 ? n : n.charAt(0) + n.slice(1).toLowerCase());
 
-export const NAVIERAS_CON_AGENTE = ["MSC", "Maersk", "Yang Ming", "ZIM", "Evergreen", "CMA CGM", "ONE", "COSCO", "Wan Hai", "Hapag-Lloyd", "TS Lines", "Sinokor", "PIL", "RCL", "Emirates"];
+export const NAVIERAS_CON_AGENTE = ["MSC", "Maersk", "Yang Ming", "ZIM", "Evergreen", "CMA CGM", "ONE", "COSCO", "Wan Hai", "Hapag-Lloyd", "TS Lines", "Sinokor", "PIL", "RCL", "OOCL", "Emirates"];
 
 // Prefijos de contenedores propios (los rentados, como TEMU o TGBU, no delatan naviera).
 const CONTENEDORES: [string, string[]][] = [
@@ -20,7 +20,8 @@ const CONTENEDORES: [string, string[]][] = [
   ["ZIM", ["ZIMU", "ZCSU"]],
   ["Hapag-Lloyd", ["HLCU", "HLXU", "HLBU"]],
   ["Evergreen", ["EGHU", "EISU", "EMCU", "EGSU"]],
-  ["COSCO", ["CCLU", "CBHU", "CSNU", "OOLU"]],
+  ["COSCO", ["CCLU", "CBHU", "CSNU"]],
+  ["OOCL", ["OOLU", "OOCU"]],
   ["CMA CGM", ["CMAU", "CGMU", "APZU"]],
   ["ONE", ["ONEU", "NYKU", "KKFU", "MOLU"]],
   ["Wan Hai", ["WHSU", "WHLU"]],
@@ -33,7 +34,7 @@ const MBL_OTRAS: Record<string, string> = {
   EGLV: "Evergreen",
   EGVL: "Evergreen",
   COSU: "COSCO",
-  OOLU: "COSCO",
+  OOLU: "OOCL",
   CMDU: "CMA CGM",
   ONEY: "ONE",
   PCIU: "PIL",
@@ -51,7 +52,8 @@ const RAZON_SOCIAL: Record<string, RegExp> = {
   ZIM: /\bZIM\b/i,
   "Hapag-Lloyd": /HAPAG/i,
   Evergreen: /EVERGREEN/i,
-  COSCO: /COSCO|OOCL/i,
+  COSCO: /COSCO/i,
+  OOCL: /OOCL|ORIENT OVERSEAS/i,
   "CMA CGM": /CMA|\bAPL\b/i,
   ONE: /OCEAN NETWORK|\bONE\b/i,
   "Wan Hai": /WAN HAI/i,
@@ -130,6 +132,8 @@ export function ligaRastreo(naviera: string | null, mbl: string | null | undefin
       return "https://www.wanhai.com/views/cargo_track_v2/tracking_query.xhtml";
     case "Emirates":
       return "https://www.emiratesline.com/track/";
+    case "OOCL":
+      return "https://www.oocl.com/eng/ourservices/eservices/cargotracking/Pages/cargotracking.aspx";
     case "RCL":
       return "https://eservice.rclgroup.com/CargoTracking/";
     default: {
