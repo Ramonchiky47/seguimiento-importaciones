@@ -16,6 +16,7 @@ const GRUPOS: { label: string; tabs: Tab[] }[] = [
       { href: "/track/terrestre-internacional", label: "Operaciones Terrestre Internacional" },
       { href: "/track/embarques", label: "Embarques" },
       { href: "/track/viajes", label: "Por viaje" },
+      { href: "/track/navieras", label: "Por naviera" },
     ],
   },
   {
