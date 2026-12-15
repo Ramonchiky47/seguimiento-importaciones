@@ -139,7 +139,7 @@ export function ligaRastreo(naviera: string | null, mbl: string | null | undefin
     default: {
       const navUpper = (naviera ?? "").toUpperCase();
       if (navUpper.includes("INTERTEAM")) return "https://www.interteam.com.mx/estatus-de-importacion/";
-      if (navUpper.includes("CTL") || navUpper.includes("CHARTER LINK")) return "https://ctl-latam.com/papeleta/";
+      if (navUpper.includes("CTL") || navUpper.includes("CHARTER LINK")) return "https://ctl-latam.com/tracking";
       if (navUpper.includes("IFS")) return "https://www.ifswebtools.com/TrackAndTrace";
       if (navUpper.includes("ECU")) return "https://ecu360.com";
       if (navUpper.includes("FAST FORWARD")) return "https://www.fastforward.mx";
