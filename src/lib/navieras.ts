@@ -4,17 +4,17 @@
 // Mismas reglas que ~/Agentes/operaciones_maritima/navieras.py.
 
 // buque_carrier de Cargolink -> naviera con agente de rastreo.
-const POR_CARRIER: Record<string, string> = { "157": "MSC", "1497": "Maersk", "1419": "Yang Ming", "2129": "ZIM", "1387": "ZIM", "271": "Evergreen", "1894": "Evergreen", "29": "CMA CGM", "5": "ONE", "4": "COSCO", "214": "Wan Hai", "31": "Hapag-Lloyd", "3403": "PIL", "30": "OOCL" };
+const POR_CARRIER: Record<string, string> = { "157": "MSC", "1497": "Maersk", "1419": "Yang Ming", "2129": "ZIM", "1387": "ZIM", "271": "Evergreen", "1894": "Evergreen", "29": "CMA CGM", "5": "ONE", "4": "COSCO", "214": "Wan Hai", "31": "Hapag-Lloyd", "3403": "PIL", "30": "OOCL", "273": "Maersk" };
 // Nombres de los agentes de la Mac (tracking_navieras.py), en el orden en que se consultan.
-export const AGENTES_RASTREO = ["MSC", "MAERSK", "YANG MING", "EVERGREEN", "TS LINES", "SINOKOR", "CMA CGM", "ONE", "COSCO", "WAN HAI", "PIL", "RCL", "OOCL", "EMIRATES", "ZIM", "HAPAG-LLOYD"];
+export const AGENTES_RASTREO = ["MSC", "MAERSK", "YANG MING", "EVERGREEN", "TS LINES", "SINOKOR", "CMA CGM", "ONE", "COSCO", "WAN HAI", "PIL", "RCL", "OOCL", "HMM", "EMIRATES", "ZIM", "HAPAG-LLOYD"];
 export const tituloAgente = (n: string) => (n.length <= 3 ? n : n.charAt(0) + n.slice(1).toLowerCase());
 
-export const NAVIERAS_CON_AGENTE = ["MSC", "Maersk", "Yang Ming", "ZIM", "Evergreen", "CMA CGM", "ONE", "COSCO", "Wan Hai", "Hapag-Lloyd", "TS Lines", "Sinokor", "PIL", "RCL", "OOCL", "Emirates"];
+export const NAVIERAS_CON_AGENTE = ["MSC", "Maersk", "Yang Ming", "ZIM", "Evergreen", "CMA CGM", "ONE", "COSCO", "Wan Hai", "Hapag-Lloyd", "TS Lines", "Sinokor", "PIL", "RCL", "OOCL", "HMM", "Emirates"];
 
 // Prefijos de contenedores propios (los rentados, como TEMU o TGBU, no delatan naviera).
 const CONTENEDORES: [string, string[]][] = [
   ["MSC", ["MSCU", "MEDU", "MSDU", "MSMU", "MSBU", "MSNU", "MSVU", "MSZU"]],
-  ["Maersk", ["MRKU", "MAEU", "MSKU", "MRSU"]],
+  ["Maersk", ["MRKU", "MAEU", "MSKU", "MRSU", "HASU", "SUDU", "HAMU"]],
   ["Yang Ming", ["YMLU", "YMMU"]],
   ["PIL", ["PCIU", "PIDU"]],
   ["ZIM", ["ZIMU", "ZCSU"]],
@@ -27,6 +27,7 @@ const CONTENEDORES: [string, string[]][] = [
   ["Wan Hai", ["WHSU", "WHLU"]],
   ["Emirates", ["ESDU", "ESPU"]],
   ["RCL", ["REGU"]],
+  ["HMM", ["HMMU", "HDMU"]],
 ];
 const MBL_OTRAS: Record<string, string> = {
   ZIMU: "ZIM",
@@ -35,6 +36,8 @@ const MBL_OTRAS: Record<string, string> = {
   EGVL: "Evergreen",
   COSU: "COSCO",
   OOLU: "OOCL",
+  HDMU: "HMM",
+  HMMU: "HMM",
   CMDU: "CMA CGM",
   ONEY: "ONE",
   PCIU: "PIL",
@@ -46,7 +49,7 @@ const MBL_OTRAS: Record<string, string> = {
 // Cómo aparece cada naviera en la razón social del proveedor en Cargolink.
 const RAZON_SOCIAL: Record<string, RegExp> = {
   MSC: /MEDITERRANEAN|\bMSC\b/i,
-  Maersk: /MAERSK|SEALAND/i,
+  Maersk: /MAERSK|SEALAND|HAMBURG S/i,
   "Yang Ming": /YANG ?MING/i,
   PIL: /PACIFIC INTERNATIONAL|\bPIL\b/i,
   ZIM: /\bZIM\b/i,
@@ -54,6 +57,7 @@ const RAZON_SOCIAL: Record<string, RegExp> = {
   Evergreen: /EVERGREEN/i,
   COSCO: /COSCO/i,
   OOCL: /OOCL|ORIENT OVERSEAS/i,
+  HMM: /\bHMM\b|HYUNDAI MERCHANT/i,
   "CMA CGM": /CMA|\bAPL\b/i,
   ONE: /OCEAN NETWORK|\bONE\b/i,
   "Wan Hai": /WAN HAI/i,
@@ -69,6 +73,8 @@ export function navieraPorReferencia(mbl: string | null | undefined, contenedore
   if (m.startsWith("YMJA") || m.startsWith("YMLU")) return "Yang Ming";
   // RCL (15 dic 2026): BL SGN + 2 letras + 8 dígitos (SGNCB26035933); otros SGN… son de CMA u ONE.
   if (/^SGN[A-Z]{2}\d{8}$/.test(m)) return "RCL";
+  // TS Lines (15 dic 2026): BL numérico 7996… / 7416… (12 dígitos).
+  if (/^(7996|7416)\d{8}$/.test(m)) return "TS Lines";
   for (const [prefijo, nav] of Object.entries(MBL_OTRAS)) if (m.startsWith(prefijo)) return nav;
   const conts = (contenedores ?? "")
     .split(",")
@@ -132,6 +138,8 @@ export function ligaRastreo(naviera: string | null, mbl: string | null | undefin
       return "https://www.wanhai.com/views/cargo_track_v2/tracking_query.xhtml";
     case "Emirates":
       return "https://www.emiratesline.com/track/";
+    case "HMM":
+      return "https://www.hmm21.com/e-service/general/trackNTrace/TrackNTrace.do";
     case "OOCL":
       return "https://www.oocl.com/eng/ourservices/eservices/cargotracking/Pages/cargotracking.aspx";
     case "RCL":
