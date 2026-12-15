@@ -7,10 +7,10 @@
 // buque_carrier de Cargolink -> naviera con agente de rastreo.
 const POR_CARRIER: Record<string, string> = { "157": "MSC", "1497": "Maersk", "1419": "Yang Ming", "2129": "ZIM", "1387": "ZIM", "271": "Evergreen", "1894": "Evergreen", "29": "CMA CGM", "5": "ONE", "4": "COSCO", "214": "Wan Hai", "31": "Hapag-Lloyd", "3403": "PIL" };
 // Nombres de los agentes de la Mac (tracking_navieras.py), en el orden en que se consultan.
-export const AGENTES_RASTREO = ["MSC", "MAERSK", "YANG MING", "EVERGREEN", "TS LINES", "SINOKOR", "CMA CGM", "ONE", "COSCO", "WAN HAI", "PIL", "EMIRATES", "ZIM", "HAPAG-LLOYD"];
+export const AGENTES_RASTREO = ["MSC", "MAERSK", "YANG MING", "EVERGREEN", "TS LINES", "SINOKOR", "CMA CGM", "ONE", "COSCO", "WAN HAI", "PIL", "RCL", "EMIRATES", "ZIM", "HAPAG-LLOYD"];
 export const tituloAgente = (n: string) => (n.length <= 3 ? n : n.charAt(0) + n.slice(1).toLowerCase());
 
-export const NAVIERAS_CON_AGENTE = ["MSC", "Maersk", "Yang Ming", "ZIM", "Evergreen", "CMA CGM", "ONE", "COSCO", "Wan Hai", "Hapag-Lloyd", "TS Lines", "Sinokor", "PIL", "Emirates"];
+export const NAVIERAS_CON_AGENTE = ["MSC", "Maersk", "Yang Ming", "ZIM", "Evergreen", "CMA CGM", "ONE", "COSCO", "Wan Hai", "Hapag-Lloyd", "TS Lines", "Sinokor", "PIL", "RCL", "Emirates"];
 
 // Prefijos de contenedores propios (los rentados, como TEMU o TGBU, no delatan naviera).
 const CONTENEDORES: [string, string[]][] = [
@@ -26,6 +26,7 @@ const CONTENEDORES: [string, string[]][] = [
   ["ONE", ["ONEU", "NYKU", "KKFU", "MOLU"]],
   ["Wan Hai", ["WHSU", "WHLU"]],
   ["Emirates", ["ESDU", "ESPU"]],
+  ["RCL", ["REGU"]],
 ];
 const MBL_OTRAS: Record<string, string> = {
   ZIMU: "ZIM",
@@ -57,6 +58,7 @@ const RAZON_SOCIAL: Record<string, RegExp> = {
   "Wan Hai": /WAN HAI/i,
   "TS Lines": /T\.? ?S\.? LINES/i,
   Emirates: /EMIRATES|\bESL\b/i,
+  RCL: /REGIONAL CONTAINER|\bRCL\b/i,
 };
 
 export function navieraPorReferencia(mbl: string | null | undefined, contenedores: string | null | undefined): string | null {
@@ -64,6 +66,8 @@ export function navieraPorReferencia(mbl: string | null | undefined, contenedore
   if (m.startsWith("MEDU")) return "MSC";
   if (m.startsWith("MAEU") || /^\d{9}$/.test(m)) return "Maersk";
   if (m.startsWith("YMJA") || m.startsWith("YMLU")) return "Yang Ming";
+  // RCL (15 dic 2026): BL SGN + 2 letras + 8 dígitos (SGNCB26035933); otros SGN… son de CMA u ONE.
+  if (/^SGN[A-Z]{2}\d{8}$/.test(m)) return "RCL";
   for (const [prefijo, nav] of Object.entries(MBL_OTRAS)) if (m.startsWith(prefijo)) return nav;
   const conts = (contenedores ?? "")
     .split(",")
@@ -125,6 +129,8 @@ export function ligaRastreo(naviera: string | null, mbl: string | null | undefin
       return "https://www.wanhai.com/views/cargo_track_v2/tracking_query.xhtml";
     case "Emirates":
       return "https://www.emiratesline.com/track/";
+    case "RCL":
+      return "https://eservice.rclgroup.com/CargoTracking/";
     default: {
       const navUpper = (naviera ?? "").toUpperCase();
       if (navUpper.includes("INTERTEAM")) return "https://www.interteam.com.mx/estatus-de-importacion/";

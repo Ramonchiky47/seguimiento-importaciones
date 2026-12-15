@@ -2680,6 +2680,12 @@ export function NavieraSeccion({
       {t && !t.ok && <p className="text-sm text-red-700 dark:text-red-400">{t.error ?? `${naviera} no regresó información.`}</p>}
 
       {t?.ok && (
+        <p className="mb-3 text-sm font-semibold text-green-700 dark:text-green-400">
+          ✓ Encontrado en {naviera}
+          {t.referencia ? <span className="font-normal text-slate-600 dark:text-slate-300"> con {/^[A-Z]{4}\d{7}$/.test(t.referencia) ? "el contenedor" : "el BL"} {t.referencia}</span> : null}
+        </p>
+      )}
+      {t?.ok && (
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
           <div className="min-w-0">
             <dt className="text-xs text-slate-500 dark:text-slate-400">ETA según {naviera}</dt>

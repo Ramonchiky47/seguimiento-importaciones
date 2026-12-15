@@ -105,6 +105,22 @@ export default async function PorNavieraPage({
   });
   lista.sort((a, b) => Number(b.manual) - Number(a.manual) || b.filas.length - a.filas.length);
   const manuales = lista.filter((g) => g.manual);
+  // Primero FCL y luego LCL (Ramón, 15 dic 2026): cada modalidad con sus navieras.
+  const modalidad = (f: Fila) => ((f.type ?? "").toUpperCase().startsWith("LCL") ? "LCL" : "FCL");
+  const secciones = (["FCL", "LCL"] as const)
+    .map((m) => ({
+      m,
+      grupos: lista
+        .map((g) => ({ ...g, filas: g.filas.filter((f) => modalidad(f) === m) }))
+        .filter((g) => g.filas.length > 0)
+        .map((g) => {
+          const cuenta: Record<Rastreo, number> = { ok: 0, viejo: 0, error: 0, sin: 0 };
+          for (const f of g.filas) cuenta[rastreoDe(f, limite)]++;
+          return { ...g, cuenta, atrasados: g.filas.filter((f) => f.semaforo === "atrasado").length, manual: cuenta.ok === 0 };
+        })
+        .sort((a, b) => Number(b.manual) - Number(a.manual) || b.filas.length - a.filas.length),
+    }))
+    .filter((x) => x.grupos.length > 0);
 
   const availableEjecutivos = Array.from(
     new Set([SIN_EJECUTIVO, ...((ejecutivosData ?? []) as { ejecutivo: string }[]).map((x) => x.ejecutivo), ...ejecutivoRaw]),
@@ -162,10 +178,17 @@ export default async function PorNavieraPage({
         <p className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">Error al cargar los datos: {error.message}</p>
       )}
 
-      <div className="space-y-3">
-        {lista.map((g) => (
+      {secciones.map(({ m, grupos }) => (
+      <section key={m} className="space-y-3">
+        <h2 className="pt-2 text-lg font-semibold text-slate-900 dark:text-slate-100">
+          {m === "FCL" ? "FCL · contenedor completo" : "LCL · carga consolidada"}{" "}
+          <span className="text-sm font-normal text-slate-500 dark:text-slate-400">
+            {grupos.reduce((a, g) => a + g.filas.length, 0)} bookings en {grupos.length} navieras
+          </span>
+        </h2>
+        {grupos.map((g) => (
           <details
-            key={g.naviera}
+            key={m + g.naviera}
             open={g.manual}
             className="group rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
           >
@@ -253,6 +276,9 @@ export default async function PorNavieraPage({
             </div>
           </details>
         ))}
+      </section>
+      ))}
+      <div>
         {!error && lista.length === 0 && (
           <p className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">No hay bookings con estos filtros.</p>
         )}
