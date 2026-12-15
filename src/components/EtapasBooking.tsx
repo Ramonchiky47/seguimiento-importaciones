@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { fechaCorta, hoyMexico, ataReal } from "@/lib/track";
 import type { Propuesto } from "@/lib/propuestoHito";
-import { CapturaArribo, CapturaSalida, CapturaTransito, VentanaCaptura, resumenGrupo, semaforo, type HitoGrupo } from "@/components/CapturaGrupo";
+import { BotonDesconsolidacion, CapturaArribo, CapturaSalida, CapturaTransito, VentanaCaptura, resumenGrupo, semaforo, type HitoGrupo } from "@/components/CapturaGrupo";
 
 export type HitoEtapa = HitoGrupo & { regla: string | null; dias_atraso: number | null };
 type Op = Record<string, unknown> & { datos?: Record<string, string> };
@@ -162,6 +162,11 @@ export function EtapasBooking({
                     );
                   })}
                 </ul>
+              )}
+              {puedeEditar && t.et === "arribo" && ata && t.pendientes.some(({ h }) => h.orden === 12) && (
+                <span className="justify-self-end">
+                  <BotonDesconsolidacion compacto idBooking={Number(op.id_booking)} noBooking={String(op.no_booking ?? "")} onListo={props.onGuardado} />
+                </span>
               )}
               {puedeEditar && (
                 <button

@@ -215,7 +215,7 @@ function CasillaAviso({
   );
 }
 
-async function marcarDesconsolidacion(idBooking: number, fecha: string): Promise<{ ok: boolean; mensaje: string }> {
+export async function marcarDesconsolidacion(idBooking: number, fecha: string): Promise<{ ok: boolean; mensaje: string }> {
   const { error } = await createClient().rpc("registrar_estatus_coloader", {
     p_id_booking: idBooking,
     p_estatus: "disponible",
@@ -224,6 +224,45 @@ async function marcarDesconsolidacion(idBooking: number, fecha: string): Promise
     p_nota: "Desconsolidación capturada en Track",
   });
   return error ? { ok: false, mensaje: error.message } : { ok: true, mensaje: "" };
+}
+
+// Botón de un clic para LCLI (Ramón, 15 dic 2026): confirma la desconsolidación con la fecha de hoy.
+export function BotonDesconsolidacion({
+  idBooking,
+  noBooking,
+  onListo,
+  compacto = false,
+}: {
+  idBooking: number;
+  noBooking: string;
+  onListo: (mensaje: string) => void;
+  compacto?: boolean;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const confirmar = () => {
+    const hoy = hoyMexico();
+    if (!window.confirm(`¿Confirmar la desconsolidación del booking ${noBooking} con fecha de hoy (${fechaCorta(hoy)})?\n\nSe registra en Track (mercancía disponible en almacén). No se escribe en Cargolink ni se avisa al cliente.`)) return;
+    setError(null);
+    startTransition(async () => {
+      const r = await marcarDesconsolidacion(idBooking, hoy);
+      if (!r.ok) setError(`No se pudo confirmar: ${r.mensaje}`);
+      else onListo(`Desconsolidación confirmada el ${fechaCorta(hoy)} · ${noBooking}.`);
+    });
+  };
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={confirmar}
+        className={`rounded-md bg-teal-700 font-semibold text-white hover:bg-teal-600 disabled:opacity-50 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400 ${compacto ? "px-3 py-0.5 text-xs" : "min-h-10 px-4 text-sm"}`}
+      >
+        {pending ? "Guardando…" : "✓ Confirmar desconsolidación"}
+      </button>
+      {error && <span role="alert" className="text-xs text-red-700 dark:text-red-400">{error}</span>}
+    </span>
+  );
 }
 
 function useGuardar(idBooking: number, noBooking: string, onGuardado: (m: string) => void) {
@@ -567,9 +606,14 @@ export function CapturaArribo({
               valor={descon}
               onCambiar={setDescon}
               sem={h(12) ? semaforo(h(12)!, ataReal(ataIni)) : undefined}
-              ayuda={`Límite: ATA + 3 días${h(12)?.fecha_plan ? ` (${fechaCorta(h(12)?.fecha_plan)})` : ""}. Se registra en Track, no en Cargolink.`}
+              ayuda={`Límite: ATA + 3 días${h(12)?.fecha_plan ? ` (${fechaCorta(h(12)?.fecha_plan)})` : ""}. Se registra en Track, no en Cargolink. Si fue hoy, usa el botón.`}
             />
           ))}
+        {conDescon && !desconHecha && (
+          <div className="flex items-end">
+            <BotonDesconsolidacion idBooking={idBooking} noBooking={String(op.no_booking ?? "")} onListo={onGuardado} />
+          </div>
+        )}
       </div>
       <Botones pending={pending} onGuardar={enviar} onCancelar={onCancelar} />
       {error && (
