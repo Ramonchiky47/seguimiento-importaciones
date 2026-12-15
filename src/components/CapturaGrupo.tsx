@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { ataReal, fechaCorta, hoyMexico } from "@/lib/track";
 import { guardarEtapaCargolink } from "@/app/(app)/operaciones-maritima/actions";
 import type { Propuesto } from "@/lib/propuestoHito";
+import { createClient } from "@/lib/supabase/client";
 
 export type HitoGrupo = {
   orden: number;
@@ -46,12 +47,12 @@ const S = {
 const CRITICOS = new Set([4, 5, 6]);
 
 export function semaforo(h: HitoGrupo, ata: string | null, hoy = hoyMexico()): Semaforo {
-  if (h.orden === 8 && !ata && !h.hecho) return { label: "Al arribar", clase: S.gris, nivel: 0 };
+  if ((h.orden === 8 || h.orden === 12) && !ata && !h.hecho) return { label: "Al arribar", clase: S.gris, nivel: 0 };
   if (h.estado === "no_aplica") return { label: "No aplica", clase: S.gris, nivel: 0 };
   if (h.hecho) return { label: h.fecha_hecho ? `Hecho · ${fechaCorta(h.fecha_hecho)}` : "Hecho", clase: S.hecho, nivel: 0 };
   if (h.estado === "falta_dato") return { label: "Falta dato", clase: S.proximo, nivel: 2 };
   if (ata && CRITICOS.has(h.orden)) return { label: "Crítico · ya arribó", clase: S.critico, nivel: 4 };
-  if (!h.fecha_plan) return { label: h.orden === 8 ? "Al arribar" : "Sin fecha (falta ETA)", clase: S.gris, nivel: 0 };
+  if (!h.fecha_plan) return { label: h.orden === 8 || h.orden === 12 ? "Al arribar" : "Sin fecha (falta ETA)", clase: S.gris, nivel: 0 };
   const d = dias(h.fecha_plan, hoy);
   if (d < 0) return { label: `Vencido · ${-d} ${-d === 1 ? "día" : "días"}`, clase: S.vencido, nivel: 3 };
   if (d === 0) return { label: "Vence hoy", clase: S.proximo, nivel: 2 };
@@ -214,6 +215,17 @@ function CasillaAviso({
   );
 }
 
+async function marcarDesconsolidacion(idBooking: number, fecha: string): Promise<{ ok: boolean; mensaje: string }> {
+  const { error } = await createClient().rpc("registrar_estatus_coloader", {
+    p_id_booking: idBooking,
+    p_estatus: "disponible",
+    p_fecha: fecha,
+    p_eta: null,
+    p_nota: "Desconsolidación capturada en Track",
+  });
+  return error ? { ok: false, mensaje: error.message } : { ok: true, mensaje: "" };
+}
+
 function useGuardar(idBooking: number, noBooking: string, onGuardado: (m: string) => void) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -232,7 +244,11 @@ function useGuardar(idBooking: number, noBooking: string, onGuardado: (m: string
     startTransition(async () => {
       const hechos: string[] = [];
       for (const p of pasos) {
-        const r = await guardarEtapaCargolink(idBooking, p.etapa, p.status, p.valores);
+        // Desconsolidación (LCLI) no es etapa de Cargolink: se guarda como estatus del coloader en Track.
+        const r =
+          p.etapa === "desconsolidacion"
+            ? await marcarDesconsolidacion(idBooking, p.valores.fecha)
+            : await guardarEtapaCargolink(idBooking, p.etapa, p.status, p.valores);
         if (!r.ok) {
           setError(`${hechos.length ? `Guardado: ${hechos.join(", ")}. ` : ""}No se pudo: ${p.texto}. ${r.mensaje}`);
           if (hechos.length) onGuardado(`Guardado en Cargolink: ${hechos.join(", ")}. Revisa el error en: ${p.texto}.`);
@@ -448,6 +464,10 @@ export function CapturaArribo({
   const [finVacio, setFinVacio] = useState(false);
   const movVacio = ((op.datos ?? {}) as Record<string, string>).his_mov_entrega_vacio;
   const conVacio = h(10) ? h(10)!.estado !== "no_aplica" : false;
+  // Desconsolidación: solo LCLI, límite ATA + 3 días (Ramón, 15 dic 2026).
+  const conDescon = h(12) ? h(12)!.estado !== "no_aplica" : false;
+  const desconHecha = Boolean(h(12)?.hecho);
+  const [descon, setDescon] = useState("");
   const avisoHecho = Boolean(h(8)?.hecho);
   const { guardar, error, pending } = useGuardar(idBooking, String(op.no_booking ?? ""), onGuardado);
   const semAta = h(7) ? semaforo(h(7)!, ataReal(ataIni)) : undefined;
@@ -483,6 +503,10 @@ export function CapturaArribo({
         else pasos.push({ etapa: "vacio", status: finV ? "FINALIZADO" : "EDICION", valores: { fecha_maniobra_entrega: vacio }, texto: `Regreso de vacío ${fechaCorta(vacio)}${finV ? " y finalizar" : ""}` });
       }
       if (vacio && vacio > hoyMexico()) adv.push(`Regreso de vacío con fecha futura (${fechaCorta(vacio)}).`);
+    }
+    if (conDescon && !desconHecha && descon) {
+      if (descon > hoyMexico()) adv.push(`Desconsolidación con fecha futura (${fechaCorta(descon)}).`);
+      pasos.push({ etapa: "desconsolidacion", status: "EDICION", valores: { fecha: descon }, texto: `Desconsolidación lista el ${fechaCorta(descon)} (se registra en Track, no en Cargolink)` });
     }
     if (ata && ata > hoyMexico()) adv.push(`ATA con fecha futura (${fechaCorta(ata)}): el ATA es la fecha real de arribo.`);
     if (aviso && !ata) adv.push("Se finaliza el Aviso de ATA sin fecha de ATA.");
@@ -531,6 +555,21 @@ export function CapturaArribo({
             ayuda={`Límite: último día libre${h(10)?.fecha_plan ? ` (${fechaCorta(h(10)?.fecha_plan)})` : ""}`}
           />
         )}
+        {conDescon &&
+          (desconHecha ? (
+            <div className="flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-300">
+              <span className="font-semibold">Desconsolidación</span>
+              <span className="text-sm text-green-700 dark:text-green-400">Lista{h(12)?.fecha_hecho ? ` el ${fechaCorta(h(12)?.fecha_hecho)}` : ""}</span>
+            </div>
+          ) : (
+            <CampoFecha
+              label="Desconsolidación (mercancía disponible)"
+              valor={descon}
+              onCambiar={setDescon}
+              sem={h(12) ? semaforo(h(12)!, ataReal(ataIni)) : undefined}
+              ayuda={`Límite: ATA + 3 días${h(12)?.fecha_plan ? ` (${fechaCorta(h(12)?.fecha_plan)})` : ""}. Se registra en Track, no en Cargolink.`}
+            />
+          ))}
       </div>
       <Botones pending={pending} onGuardar={enviar} onCancelar={onCancelar} />
       {error && (

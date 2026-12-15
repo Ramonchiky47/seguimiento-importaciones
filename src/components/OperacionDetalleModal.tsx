@@ -346,7 +346,7 @@ export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean })
   const seccionHito = (h: { orden: number; hito: string }) => (h.hito === "ATD" ? "Salida" : (GRUPO_HITO[h.orden] ?? "Otros"));
   const ORDEN_ARRIBO = -3;
   // Agrupación en viñetas (Ramón, 9 nov). Salida = ETD - POL + ATD - POL (arriba).
-  const GRUPO_HITO: Record<number, string> = { 11: "Transito", 2: "Transito", 3: "Transito", 4: "Transito", 5: "Transito", 6: "Transito", 7: "Arribo", 8: "Arribo", 9: "Arribo", 10: "Arribo" };
+  const GRUPO_HITO: Record<number, string> = { 11: "Transito", 2: "Transito", 3: "Transito", 4: "Transito", 5: "Transito", 6: "Transito", 7: "Arribo", 8: "Arribo", 9: "Arribo", 10: "Arribo", 12: "Arribo" };
   const etdIso = /^\d{4}-\d{2}-\d{2}/.test(datos.fecha_estimada ?? "") && !datos.fecha_estimada.startsWith("0000") ? datos.fecha_estimada.slice(0, 10) : null;
   // Sin ETD capturado pero con ATD: se muestra la fecha del ATD (Ramón, 9 nov).
   const etdMostrar = etdIso ?? (typeof op?.etd_atd === "string" && /^\d{4}-\d{2}-\d{2}/.test(op.etd_atd) ? op.etd_atd.slice(0, 10) : null);

@@ -14,9 +14,9 @@ export type HitoEtapa = HitoGrupo & { regla: string | null; dias_atraso: number 
 type Op = Record<string, unknown> & { datos?: Record<string, string> };
 type Etapa = "salida" | "transito" | "arribo";
 
-const ORDENES: Record<Etapa, number[]> = { salida: [1], transito: [11, 2, 3, 4, 5, 6], arribo: [7, 8, 9, 10] };
+const ORDENES: Record<Etapa, number[]> = { salida: [1], transito: [11, 2, 3, 4, 5, 6], arribo: [7, 8, 9, 12, 10] };
 const NOMBRE: Record<Etapa, string> = { salida: "Salida", transito: "Tránsito", arribo: "Arribo" };
-const NOMBRE_HITO: Record<number, string> = { 1: "ATD - POL", 7: "ATA - POD", 8: "Aviso de ATA - POD" };
+const NOMBRE_HITO: Record<number, string> = { 1: "ATD - POL", 7: "ATA - POD", 8: "Aviso de ATA - POD", 12: "Desconsolidación" };
 
 // Nivel del semáforo: 0 completa/en tiempo, 1 sin iniciar, 2 próximo, 3 vencido, 4 crítico.
 const LUCES = [
