@@ -1,7 +1,6 @@
-// Qué naviera rastrea cada booking. Manda la referencia (MBL o contenedor
-// propio de la naviera); la capturada en Cargolink solo se usa si la
-// referencia no la delata, porque a veces está mal capturada (ej. 2608-4158:
-// Cargolink dice Yang Ming y el MBL y contenedor son de Maersk).
+// Qué naviera rastrea cada booking. Desde el 15 dic 2026: primero la capturada
+// en Cargolink (por nombre) y, si ahí no se encuentra, la del prefijo del BL o
+// contenedor (el agente prueba las dos en ese orden).
 // Mismas reglas que ~/Agentes/operaciones_maritima/navieras.py.
 
 // buque_carrier de Cargolink -> naviera con agente de rastreo.
@@ -78,8 +77,10 @@ export function navieraPorReferencia(mbl: string | null | undefined, contenedore
 }
 
 export function navieraRastreo(mbl: string | null | undefined, contenedores: string | null | undefined, carrier: string | null | undefined) {
+  // 15 dic 2026 (Ramón): primero la naviera por su nombre en Cargolink; si no tiene agente, la del prefijo del BL.
   const porReferencia = navieraPorReferencia(mbl, contenedores);
-  return { naviera: porReferencia ?? (carrier ? (POR_CARRIER[carrier] ?? null) : null), porReferencia };
+  const porNombre = carrier ? (POR_CARRIER[carrier] ?? null) : null;
+  return { naviera: porNombre ?? porReferencia, porReferencia, porNombre };
 }
 
 // ¿La razón social capturada en Cargolink corresponde a la naviera de la referencia?
