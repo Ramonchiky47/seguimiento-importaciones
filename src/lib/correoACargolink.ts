@@ -72,6 +72,26 @@ export function lecturas(texto: string): string[] {
   return [];
 }
 
+// Sin año pero con el mes en letras ("28 NOVIEMBRE", "24/NOV", "25 de diciembre",
+// "December 6"): los coloaders lo escriben así (Ramón, 16 dic 2026). El año es el que
+// deja la fecha a 120 días o menos de la fecha del correo. Solo numérica ("08/12") no.
+export function lecturaSinAnio(texto: string, fechaCorreo: string | null | undefined): string | null {
+  if (!fechaCorreo) return null;
+  const t = texto.trim().toUpperCase().replace(/\s+/g, " ");
+  let dia: number, mes: number | undefined;
+  let m = t.match(/^(\d{1,2})(?: DE |[-/ ])([A-Z]{3})[A-Z]*\.?$/);
+  if (m) { dia = +m[1]; mes = MESES[m[2]]; }
+  else if ((m = t.match(/^([A-Z]{3})[A-Z]*\.? (\d{1,2})$/))) { dia = +m[2]; mes = MESES[m[1]]; }
+  else return null;
+  if (!mes) return null;
+  const ref = fechaCorreo.slice(0, 10);
+  const y = +ref.slice(0, 4);
+  const cerca = [y - 1, y, y + 1]
+    .map((a) => iso(a, mes!, dia))
+    .filter((f): f is string => !!f && Math.abs(Date.parse(f) - Date.parse(ref)) <= 120 * 86400000);
+  return cerca.length === 1 ? cerca[0] : null;
+}
+
 // Un campo que en la misma cadena de correos va y viene (A → B → A) no es confiable.
 function inestable(datos: Record<string, unknown>, campo: string): boolean {
   const cambios = (datos.cambios as { campo: string; despues: unknown }[] | undefined) ?? [];
@@ -116,12 +136,13 @@ export function cambiosDesdeCorreo(
   const atdTxt = texto(d.atd);
   if (atdTxt && vacio(op.etd_atd)) {
     const minimo = [op.fecha?.slice(0, 10) ?? "", sumarDias(hoy, -120)].sort().at(-1)!;
-    const validas = lecturas(atdTxt).filter((f) => f <= hoy && f >= minimo);
+    const sinAnio = lecturas(atdTxt).length ? null : lecturaSinAnio(atdTxt, c.fecha_correo);
+    const validas = (sinAnio ? [sinAnio] : lecturas(atdTxt)).filter((f) => f <= hoy && f >= minimo);
     if (op.mov_atd === "FINALIZADO") no("ATD", atdTxt, "La etapa ya está finalizada en Cargolink.");
     else if (inestable(d, "atd")) no("ATD", atdTxt, "La fecha cambia de ida y vuelta en la cadena de correos.");
     else if (validas.length !== 1) {
       no("ATD", atdTxt, lecturas(atdTxt).some((f) => f > hoy) ? "Fecha futura: es un ETD, aún no zarpa." : "Sin fecha completa (día, mes y año) o se puede leer de dos formas.");
-    } else if (validas[0] !== texto(d.atd_iso)) no("ATD", atdTxt, "No coincide con la fecha que leyó el agente.");
+    } else if (validas[0] !== texto(d.atd_iso) && !(sinAnio && !texto(d.atd_iso))) no("ATD", atdTxt, "No coincide con la fecha que leyó el agente.");
     else if (!nav?.zarpes.length) no("ATD", atdTxt, "La naviera aún no confirma el zarpe.");
     else if (!nav.zarpes.includes(validas[0])) no("ATD", atdTxt, `La naviera reporta otro zarpe (${nav.zarpes.join(", ")}).`);
     else {
@@ -134,7 +155,8 @@ export function cambiosDesdeCorreo(
   const etaTxt = texto(d.eta);
   if (etaTxt && vacio(op.eta)) {
     const base = op.etd_atd?.slice(0, 10) ?? atd;
-    const validas = lecturas(etaTxt).filter((f) => base && f > base && f <= sumarDias(base, 75));
+    const etaSinAnio = lecturas(etaTxt).length ? null : lecturaSinAnio(etaTxt, c.fecha_correo);
+    const validas = (etaSinAnio ? [etaSinAnio] : lecturas(etaTxt)).filter((f) => base && f > base && f <= sumarDias(base, 75));
     const atdCorreo = texto(d.atd_iso);
     if (!base) no("ETA", etaTxt, "Sin zarpe (ATD) para validar la fecha.");
     else if (op.etd_atd && /^\d{4}-\d{2}-\d{2}$/.test(atdCorreo) && atdCorreo !== op.etd_atd.slice(0, 10)) {
@@ -143,7 +165,7 @@ export function cambiosDesdeCorreo(
     else if (op.mov_eta === "FINALIZADO") no("ETA", etaTxt, "La etapa ya está finalizada en Cargolink.");
     else if (inestable(d, "eta")) no("ETA", etaTxt, "La fecha cambia de ida y vuelta en la cadena de correos.");
     else if (validas.length !== 1) no("ETA", etaTxt, "Sin fecha completa, fuera de rango o se puede leer de dos formas.");
-    else if (validas[0] !== texto(d.eta_iso)) no("ETA", etaTxt, "No coincide con la fecha que leyó el agente.");
+    else if (validas[0] !== texto(d.eta_iso) && !(etaSinAnio && !texto(d.eta_iso))) no("ETA", etaTxt, "No coincide con la fecha que leyó el agente.");
     else if (nav?.eta && nav.eta.slice(0, 10) !== validas[0]) no("ETA", etaTxt, `La naviera da otra ETA (${nav.eta.slice(0, 10)}).`);
     else cambios.push({ etapa: "eta", valores: { buque_eta: validas[0] }, detalle: `ETA ${validas[0]} (correo: "${etaTxt}")` });
   }
@@ -171,10 +193,11 @@ export function cambiosDesdeCorreo(
     const etdTxt = texto(d.etd);
     if (etdTxt && vacio(op.fecha_estimada)) {
       const minimo = sumarDias(op.fecha?.slice(0, 10) || hoy, -30);
-      const validas = lecturas(etdTxt).filter((f) => f >= minimo && f <= sumarDias(hoy, 120));
+      const etdSinAnio = lecturas(etdTxt).length ? null : lecturaSinAnio(etdTxt, c.fecha_correo);
+      const validas = (etdSinAnio ? [etdSinAnio] : lecturas(etdTxt)).filter((f) => f >= minimo && f <= sumarDias(hoy, 120));
       if (inestable(d, "etd")) no("ETD", etdTxt, "La fecha cambia de ida y vuelta en la cadena de correos.");
       else if (validas.length !== 1) no("ETD", etdTxt, "Sin fecha completa (día, mes y año), fuera de rango o se puede leer de dos formas.");
-      else if (validas[0] !== texto(d.etd_iso)) no("ETD", etdTxt, "No coincide con la fecha que leyó el agente.");
+      else if (validas[0] !== texto(d.etd_iso) && !(etdSinAnio && !texto(d.etd_iso))) no("ETD", etdTxt, "No coincide con la fecha que leyó el agente.");
       else {
         origen.fecha_estimada = validas[0];
         det.push(`ETD ${validas[0]} (correo: "${etdTxt}")`);
