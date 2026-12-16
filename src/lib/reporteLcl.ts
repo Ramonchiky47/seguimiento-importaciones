@@ -3,6 +3,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type LclRow = {
+  id_booking: number;
   no_booking: string;
   fecha: string | null;
   cliente: string | null;
@@ -19,7 +20,14 @@ export type LclRow = {
   pais: string;
   region: string;
   d: string;
+  /** m³ de Cargolink (consultaBookingCarga); null si no hay o es atípico. */
+  m3: number | null;
+  /** m³ capturado mayor a M3_MAX: se muestra aparte como error de captura. */
+  m3Atipico: number | null;
 };
+
+/** Un LCL de más de 70 m³ no es consolidado: se toma como error de captura. */
+export const M3_MAX = 70;
 
 const NOMBRES: Record<string, string> = {
   "CTL LOGISTICS MEXICO S.A DE C.V.": "CTL Logistics México",
@@ -133,11 +141,11 @@ function destino(s: string | null): string {
 
 export async function leerLcl(desde: string, hasta: string): Promise<LclRow[]> {
   const sb = createAdminClient();
-  const filas: Omit<LclRow, "coloader" | "o" | "pais" | "region" | "d">[] = [];
+  const filas: Omit<LclRow, "coloader" | "o" | "pais" | "region" | "d" | "m3" | "m3Atipico">[] = [];
   for (let i = 0; ; i += 1000) {
     const { data, error } = await sb
       .from("operaciones_maritima")
-      .select("no_booking, fecha, cliente, ejecutivo, origen, destino, etd_atd, eta, ata, status_booking, carrier:datos->>buque_carrier")
+      .select("id_booking, no_booking, fecha, cliente, ejecutivo, origen, destino, etd_atd, eta, ata, status_booking, carrier:datos->>buque_carrier")
       .like("no_booking", "%LCL%")
       .gte("fecha", desde)
       .lte("fecha", `${hasta}T23:59:59`)
@@ -154,12 +162,29 @@ export async function leerLcl(desde: string, hasta: string): Promise<LclRow[]> {
     const { data } = await sb.from("proveedores_cargolink").select("id_proveedor, razonsocial").in("id_proveedor", ids);
     for (const p of data ?? []) nombres.set(String(p.id_proveedor), String(p.razonsocial));
   }
+  const vol = new Map<number, number>();
+  const idsB = filas.map((f) => Number(f.id_booking));
+  for (let i = 0; i < idsB.length; i += 300) {
+    const { data } = await sb.from("booking_carga_m3").select("id_booking, m3").in("id_booking", idsB.slice(i, i + 300));
+    for (const v of data ?? []) vol.set(Number(v.id_booking), Number(v.m3));
+  }
   return filas.map((f) => {
+    const v = vol.get(Number(f.id_booking));
+    const m3 = v && v > 0 && v <= M3_MAX ? v : null;
+    const m3Atipico = v && v > M3_MAX ? v : null;
     const [o, pais, region] = origen(f.origen);
     const raw = f.carrier && f.carrier !== "0" ? nombres.get(f.carrier) : undefined;
-    return { ...f, coloader: raw ? nombreColoader(raw) : "Sin coloader capturado", o, pais, region, d: destino(f.destino) };
+    return { ...f, coloader: raw ? nombreColoader(raw) : "Sin coloader capturado", o, pais, region, d: destino(f.destino), m3, m3Atipico };
   });
 }
+
+export function sumarM3<T extends { m3: number | null }>(xs: T[], k: (x: T) => string) {
+  const m = new Map<string, number>();
+  for (const x of xs) m.set(k(x), (m.get(k(x)) ?? 0) + (x.m3 ?? 0));
+  return m;
+}
+
+export const fmtM3 = (n: number) => n.toLocaleString("es-MX", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export function contar<T>(xs: T[], k: (x: T) => string) {
   const m = new Map<string, number>();

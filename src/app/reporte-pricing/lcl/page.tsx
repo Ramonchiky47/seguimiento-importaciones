@@ -2,7 +2,7 @@
 // Mismo diseño que el PDF para Dirección; el navegador abre el diálogo de impresión al cargar.
 import { redirect } from "next/navigation";
 import { getMyPermissions } from "@/lib/permissions";
-import { contar, leerLcl, type LclRow } from "@/lib/reporteLcl";
+import { contar, fmtM3, leerLcl, M3_MAX, type LclRow } from "@/lib/reporteLcl";
 import { ImprimirAlCargar } from "./ImprimirAlCargar";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,10 @@ export default async function ReporteLclPage({ searchParams }: { searchParams: P
   if (desde > hasta) [desde, hasta] = [hasta, desde];
   const anio = hasta.slice(0, 4);
 
-  const rows = await leerLcl(desde, hasta);
+  // Los que tienen error de captura en m³ (sin volumen o atípico) se segregan: no entran en ningún conteo.
+  const todos = await leerLcl(desde, hasta);
+  const rows = todos.filter((r) => r.m3 !== null);
+  const errores = todos.filter((r) => r.m3 === null);
   const T = rows.length;
   const activos = (xs: LclRow[]) => xs.filter((x) => x.status_booking === "1").length;
   const porColoader = contar(rows, (r) => r.coloader);
@@ -46,6 +49,9 @@ export default async function ReporteLclPage({ searchParams }: { searchParams: P
   const nTop2 = porColoader.slice(0, 2).reduce((s, [, v]) => s + v, 0);
   const unicos = porColoader.filter(([, v]) => v === 1);
   const principales = porColoader.filter(([, v]) => v > 1);
+  const m3 = (xs: LclRow[]) => xs.reduce((s, x) => s + (x.m3 ?? 0), 0);
+  const M = m3(rows);
+  const conVol = rows.length;
   const impo = rows.filter((r) => r.no_booking.includes("LCLI")).length;
 
   // Por mes (yyyy-mm) dentro del rango.
@@ -79,6 +85,7 @@ export default async function ReporteLclPage({ searchParams }: { searchParams: P
         <td className="r b">{v}</td>
         <td className="r">{pct(v, T)} %</td>
         <td className="bar"><span style={{ width: `${(v / max) * 100}%` }} /></td>
+        <td className="r">{fmtM3(m3(xs))}</td>
         <td className="r">{a}</td>
         <td className="r">{b}</td>
         <td className="r">{c}</td>
@@ -94,6 +101,7 @@ export default async function ReporteLclPage({ searchParams }: { searchParams: P
         <th className="r">Emb.</th>
         <th className="r">%</th>
         <th />
+        <th className="r">m³</th>
         <th className="r">{corto(top2[0])}</th>
         <th className="r">{corto(top2[1])}</th>
         <th className="r">Otros</th>
@@ -124,17 +132,19 @@ export default async function ReporteLclPage({ searchParams }: { searchParams: P
         <p>No hay embarques LCL en ese periodo.</p>
       ) : (
         <>
-          <div className="grid4">
-            <div className="tile"><div className="num">{T}</div><div className="lbl">Embarques LCL en el periodo</div><div className="det">{impo === T ? "Todos de importación" : `${impo} de importación`}; sin cancelados</div></div>
+          <div className="grid4 g5">
+            <div className="tile"><div className="num">{T}</div><div className="lbl">Embarques LCL en el periodo</div><div className="det">{impo === T ? "Todos de importación" : `${impo} de importación`}; sin cancelados{errores.length > 0 && ` ni ${errores.length} con error de m³`}</div></div>
             <div className="tile"><div className="num">{pct(nTop2, T, 0)} %</div><div className="lbl">Concentrado en {Math.min(2, porColoader.length)} coloaders</div><div className="det">{porColoader.slice(0, 2).map(([k, v]) => `${corto(k)} ${v}`).join(" · ")}</div></div>
             <div className="tile"><div className="num">{activos(rows)}</div><div className="lbl">Embarques activos hoy</div><div className="det">{porColoader.slice(0, 2).map(([k]) => `${corto(k)} ${activos(rows.filter((r) => r.coloader === k))}`).join(" · ")}</div></div>
             <div className="tile"><div className="num">{porColoader.length}</div><div className="lbl">Coloaders utilizados</div><div className="det">{unicos.length} con un solo embarque</div></div>
+            <div className="tile"><div className="num">{fmtM3(M)}</div><div className="lbl">m³ movidos</div><div className="det">Promedio {conVol ? (M / conVol).toFixed(1) : "0"} m³ por embarque</div></div>
           </div>
 
           <h2>Puntos clave</h2>
           <ul>
             <li><b>{porColoader[0][0]}</b> maneja el {pct(porColoader[0][1], T, 0)} % de los embarques ({porColoader[0][1]}) y {activos(rows.filter((r) => r.coloader === porColoader[0][0]))} de los {activos(rows)} activos.</li>
             {porColoader[1] && <li><b>{porColoader[1][0]}</b> es el segundo coloader, con {porColoader[1][1]} embarques ({pct(porColoader[1][1], T, 0)} %).</li>}
+            {M > 0 && <li><b>Volumen:</b> {porColoader.slice(0, 2).map(([k]) => `${corto(k)} ${fmtM3(m3(rows.filter((r) => r.coloader === k)))} m³ (${pct(m3(rows.filter((r) => r.coloader === k)), M, 0)} %)`).join(" · ")} de {fmtM3(M)} m³ en total.</li>}
             {porColoader.length > 2 && <li>Los otros {porColoader.length - 2} coloaders suman {T - nTop2} embarques ({pct(T - nTop2, T, 0)} %).</li>}
             {porMes.length > 1 && <li>Mes con más embarques: <b>{(() => { const x = porMes.reduce((a, b) => (b.total > a.total ? b : a)); return `${MESES_LARGO[Number(x.m.slice(5)) - 1]} ${x.m.slice(0, 4)} (${x.total})`; })()}</b>; promedio de {(T / porMes.length).toFixed(0)} al mes.</li>}
           </ul>
@@ -165,7 +175,7 @@ export default async function ReporteLclPage({ searchParams }: { searchParams: P
 
           <h2 className="pag">Detalle por coloader</h2>
           <table>
-            <thead><tr><th /><th>Coloader</th><th className="r">Embarques</th><th className="r">% del total</th><th /><th className="r">Activos</th><th className="r">Cerrados</th><th className="c">Primero</th><th className="c">Último</th></tr></thead>
+            <thead><tr><th /><th>Coloader</th><th className="r">Embarques</th><th className="r">% del total</th><th /><th className="r">m³</th><th className="r">% m³</th><th className="r">m³ prom.</th><th className="r">Activos</th><th className="r">Cerrados</th><th className="c">Primero</th><th className="c">Último</th></tr></thead>
             <tbody>
               {principales.map(([k, v], i) => {
                 const xs = rows.filter((r) => r.coloader === k);
@@ -174,6 +184,7 @@ export default async function ReporteLclPage({ searchParams }: { searchParams: P
                   <tr key={k} className={i < 2 ? "top" : ""}>
                     <td className="n">{i + 1}</td><td>{k}</td><td className="r b">{v}</td><td className="r">{pct(v, T)} %</td>
                     <td className="bar"><span style={{ width: `${(v / porColoader[0][1]) * 100}%` }} /></td>
+                    <td className="r b">{fmtM3(m3(xs))}</td><td className="r">{pct(m3(xs), M)} %</td><td className="r">{(() => { const n = xs.filter((x) => x.m3 !== null).length; return n ? (m3(xs) / n).toFixed(1) : "—"; })()}</td>
                     <td className="r">{activos(xs)}</td><td className="r">{v - activos(xs)}</td>
                     <td className="c">{corta(fechas[0] ?? null, anio)}</td><td className="c">{corta(fechas[fechas.length - 1] ?? null, anio)}</td>
                   </tr>
@@ -182,13 +193,14 @@ export default async function ReporteLclPage({ searchParams }: { searchParams: P
               {unicos.length > 0 && (() => {
                 const xs = rows.filter((r) => unicos.some(([k]) => k === r.coloader));
                 return (
-                  <tr><td /><td>Otros {unicos.length} coloaders (1 embarque c/u)¹</td><td className="r b">{unicos.length}</td><td className="r">{pct(unicos.length, T)} %</td><td className="bar"><span style={{ width: `${(unicos.length / porColoader[0][1]) * 100}%` }} /></td><td className="r">{activos(xs)}</td><td className="r">{unicos.length - activos(xs)}</td><td className="c">—</td><td className="c">—</td></tr>
+                  <tr><td /><td>Otros {unicos.length} coloaders (1 embarque c/u)¹</td><td className="r b">{unicos.length}</td><td className="r">{pct(unicos.length, T)} %</td><td className="bar"><span style={{ width: `${(unicos.length / porColoader[0][1]) * 100}%` }} /></td><td className="r b">{fmtM3(m3(xs))}</td><td className="r">{pct(m3(xs), M)} %</td><td className="r">—</td><td className="r">{activos(xs)}</td><td className="r">{unicos.length - activos(xs)}</td><td className="c">—</td><td className="c">—</td></tr>
                 );
               })()}
             </tbody>
-            <tfoot><tr><td /><td>Total</td><td className="r">{T}</td><td className="r">100 %</td><td /><td className="r">{activos(rows)}</td><td className="r">{T - activos(rows)}</td><td /><td /></tr></tfoot>
+            <tfoot><tr><td /><td>Total</td><td className="r">{T}</td><td className="r">100 %</td><td /><td className="r">{fmtM3(M)}</td><td className="r">100 %</td><td className="r">{conVol ? (M / conVol).toFixed(1) : "—"}</td><td className="r">{activos(rows)}</td><td className="r">{T - activos(rows)}</td><td /><td /></tr></tfoot>
           </table>
           {unicos.length > 0 && <div className="nota">¹ {unicos.map(([k]) => k).join(", ")}.</div>}
+          <div className="nota">m³: volumen de la carga capturada en Cargolink.{errores.length > 0 && ` No incluye ${errores.length} embarque${errores.length !== 1 ? "s" : ""} con error de captura en m³ (ver la última sección).`}</div>
 
           <h2 className="pag">Orígenes y destinos</h2>
           <div className="grid4">
@@ -224,8 +236,8 @@ export default async function ReporteLclPage({ searchParams }: { searchParams: P
           </div>
           <h3>Principales rutas</h3>
           <table className="od">
-            <thead><tr><th /><th>Origen → Destino</th><th className="r">Embarques</th><th className="r">%</th></tr></thead>
-            <tbody>{rutas.map(([k, v], i) => <tr key={k}><td className="n">{i + 1}</td><td>{k}</td><td className="r b">{v}</td><td className="r">{pct(v, T)} %</td></tr>)}</tbody>
+            <thead><tr><th /><th>Origen → Destino</th><th className="r">Embarques</th><th className="r">%</th><th className="r">m³</th></tr></thead>
+            <tbody>{rutas.map(([k, v], i) => <tr key={k}><td className="n">{i + 1}</td><td>{k}</td><td className="r b">{v}</td><td className="r">{pct(v, T)} %</td><td className="r">{fmtM3(m3(rows.filter((r) => `${r.o} → ${r.d}` === k)))}</td></tr>)}</tbody>
           </table>
           <div className="nota">Orígenes y destinos como se capturan en Cargolink, unificando nombres del mismo puerto.</div>
 
@@ -237,15 +249,15 @@ export default async function ReporteLclPage({ searchParams }: { searchParams: P
               const act = activos(xs);
               return (
                 <section className="co" key={k}>
-                  <h3>{k} <span>{v} embarque{v !== 1 ? "s" : ""} · {act} activo{act !== 1 ? "s" : ""}</span></h3>
+                  <h3>{k} <span>{v} embarque{v !== 1 ? "s" : ""} · {fmtM3(m3(xs))} m³ · {act} activo{act !== 1 ? "s" : ""}</span></h3>
                   <table className="det">
-                    <thead><tr><th /><th>Booking</th><th>Alta</th><th>Cliente</th><th>Origen → Destino</th><th>ETD/ATD</th><th>ETA</th><th>ATA</th><th>Ejecutivo</th><th>Estatus</th></tr></thead>
+                    <thead><tr><th /><th>Booking</th><th>Alta</th><th>Cliente</th><th>Origen → Destino</th><th>ETD/ATD</th><th>ETA</th><th>ATA</th><th className="r">m³</th><th>Ejecutivo</th><th>Estatus</th></tr></thead>
                     <tbody>
                       {xs.map((x, i) => (
                         <tr key={x.no_booking}>
                           <td className="n">{i + 1}</td><td className="bk">{x.no_booking}</td><td>{corta(x.fecha, anio)}</td><td>{t(x.cliente)}</td>
                           <td>{t(x.origen)} → {t(x.destino)}</td><td>{corta(x.etd_atd, anio)}</td><td>{corta(x.eta, anio)}</td><td>{corta(x.ata, anio)}</td>
-                          <td>{t(x.ejecutivo)}</td><td className={x.status_booking === "1" ? "ea" : "ec"}>{x.status_booking === "1" ? "Activo" : "Cerrado"}</td>
+                          <td className="r">{(x.m3 ?? 0).toFixed(2)}</td><td>{t(x.ejecutivo)}</td><td className={x.status_booking === "1" ? "ea" : "ec"}>{x.status_booking === "1" ? "Activo" : "Cerrado"}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -254,6 +266,24 @@ export default async function ReporteLclPage({ searchParams }: { searchParams: P
               );
             })}
           </div>
+          {errores.length > 0 && (
+            <section className="co">
+              <h2 className="pag">Embarques segregados por error de captura en m³</h2>
+              <div className="sub">No se cuentan en ninguna cifra del reporte. Corregir el volumen en Cargolink (Booking › Carga) para que entren en el siguiente reporte.</div>
+              <table className="det seg">
+                <thead><tr><th /><th>Booking</th><th>Alta</th><th>Cliente</th><th>Coloader</th><th>Ejecutivo</th><th>m³ capturado</th><th>Error</th></tr></thead>
+                <tbody>
+                  {errores.map((x, i) => (
+                    <tr key={x.no_booking}>
+                      <td className="n">{i + 1}</td><td className="bk">{x.no_booking}</td><td>{corta(x.fecha, anio)}</td><td>{t(x.cliente)}</td><td>{x.coloader}</td><td>{t(x.ejecutivo)}</td>
+                      <td className="r">{x.m3Atipico !== null ? x.m3Atipico.toLocaleString("es-MX") : "0"}</td>
+                      <td>{x.m3Atipico !== null ? `Más de ${M3_MAX} m³ (no es consolidado)` : "Sin volumen capturado"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
           <div className="nota">Fuente: bookings capturados en Cargolink (coloader = proveedor del booking; fecha = alta del booking). Activos: embarques abiertos a la fecha del reporte.</div>
         </>
       )}
@@ -285,8 +315,9 @@ html, body { background: #fff !important; color-scheme: light; }
 .lcl .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px} .lcl table.od{font-size:8.3pt} .lcl table.od td.bar{width:60px}
 .lcl table.det{font-size:7.3pt;table-layout:fixed} .lcl table.det th{font-size:7.3pt;padding:3px} .lcl table.det td{padding:2px 3px;border-bottom:1px solid #eceee9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lcl table.det thead{display:table-header-group} .lcl table.det tr{break-inside:avoid}
-.lcl table.det th:nth-child(1){width:22px} .lcl table.det th:nth-child(2){width:78px} .lcl table.det th:nth-child(3){width:44px} .lcl table.det th:nth-child(4){width:150px}
-.lcl table.det th:nth-child(5){width:150px} .lcl table.det th:nth-child(6),.lcl table.det th:nth-child(7),.lcl table.det th:nth-child(8){width:46px} .lcl table.det th:nth-child(9){width:88px} .lcl table.det th:nth-child(10){width:44px}
+.lcl table.det th:nth-child(1){width:22px} .lcl table.det th:nth-child(2){width:78px} .lcl table.det th:nth-child(3){width:44px} .lcl table.det th:nth-child(4){width:135px}
+.lcl table.det th:nth-child(5){width:135px} .lcl table.det th:nth-child(6),.lcl table.det th:nth-child(7),.lcl table.det th:nth-child(8){width:44px} .lcl table.det th:nth-child(9){width:40px} .lcl table.det th:nth-child(10){width:84px} .lcl table.det th:nth-child(11){width:42px}
+.lcl table.seg{table-layout:auto} .lcl table.seg th{width:auto !important} .lcl .grid4.g5{grid-template-columns:repeat(5,1fr)} .lcl .g5 .tile .num{font-size:19pt}
 .lcl .bk{font-weight:600} .lcl .ea{color:#1b7a52;font-weight:600} .lcl .ec{color:#7a7974} .lcl .co h3 span{font-weight:400;color:#52514e;font-size:8.5pt;margin-left:6px}
 .lcl .acciones{display:flex;gap:12px;align-items:center;margin-bottom:12px;font-size:9pt;color:#52514e}
 .lcl .acciones button{background:#16232f;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
