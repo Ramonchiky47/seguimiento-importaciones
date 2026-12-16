@@ -9,7 +9,7 @@ const POR_CARRIER: Record<string, string> = { "157": "MSC", "1497": "Maersk", "1
 export const AGENTES_RASTREO = ["MSC", "MAERSK", "YANG MING", "EVERGREEN", "TS LINES", "SINOKOR", "CMA CGM", "ONE", "COSCO", "WAN HAI", "PIL", "RCL", "OOCL", "HMM", "EMIRATES", "ZIM", "HAPAG-LLOYD"];
 export const tituloAgente = (n: string) => (n.length <= 3 ? n : n.charAt(0) + n.slice(1).toLowerCase());
 
-export const NAVIERAS_CON_AGENTE = ["MSC", "Maersk", "Yang Ming", "ZIM", "Evergreen", "CMA CGM", "ONE", "COSCO", "Wan Hai", "Hapag-Lloyd", "TS Lines", "Sinokor", "PIL", "RCL", "OOCL", "HMM", "Emirates"];
+export const NAVIERAS_CON_AGENTE = ["MSC", "Maersk", "Yang Ming", "ZIM", "Evergreen", "CMA CGM", "ONE", "COSCO", "Wan Hai", "Hapag-Lloyd", "TS Lines", "Sinokor", "PIL", "RCL", "OOCL", "HMM", "Emirates", "IFS"];  // IFS: coloader LCL (lista de la cuenta AV2, 16 dic 2026)
 
 // Prefijos de contenedores propios (los rentados, como TEMU o TGBU, no delatan naviera).
 const CONTENEDORES: [string, string[]][] = [
@@ -144,6 +144,8 @@ export function ligaRastreo(naviera: string | null, mbl: string | null | undefin
       return "https://www.oocl.com/eng/ourservices/eservices/cargotracking/Pages/cargotracking.aspx";
     case "RCL":
       return "https://eservice.rclgroup.com/CargoTracking/";
+    case "IFS":
+      return "https://www.ifswebtools.com/TrackAndTrace";
     default: {
       const navUpper = (naviera ?? "").toUpperCase();
       if (navUpper.includes("INTERTEAM")) return "https://www.interteam.com.mx/estatus-de-importacion/";
