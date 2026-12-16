@@ -210,6 +210,47 @@ export default async function ReportePricingPage({
           </div>
         </div>
 
+        {/* Reporte LCL por coloader en PDF (16 dic 2026). */}
+        <form
+          action="/reporte-pricing/lcl"
+          method="get"
+          target="_blank"
+          className="flex flex-wrap items-end gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div className="mr-auto">
+            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Reporte LCL por coloader (PDF)</h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Embarques LCL por coloader, por mes, orígenes y destinos, con el detalle de cada embarque.
+            </p>
+          </div>
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+            Fecha inicio
+            <input
+              type="date"
+              name="desde"
+              required
+              defaultValue={`${new Date().getFullYear()}-01-01`}
+              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+            Fecha fin
+            <input
+              type="date"
+              name="hasta"
+              required
+              defaultValue={new Date().toISOString().slice(0, 10)}
+              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </label>
+          <button
+            type="submit"
+            className="rounded-md bg-[#16232f] px-4 py-2 text-sm font-semibold text-white hover:bg-[#22344a]"
+          >
+            Generar PDF
+          </button>
+        </form>
+
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <HorizontalBarChart title="Embarques por naviera" data={byNaviera} href={detailHref("naviera")} />
           <HorizontalBarChart
