@@ -9,7 +9,7 @@ const POR_CARRIER: Record<string, string> = { "157": "MSC", "1497": "Maersk", "1
 export const AGENTES_RASTREO = ["MSC", "MAERSK", "YANG MING", "EVERGREEN", "TS LINES", "SINOKOR", "CMA CGM", "ONE", "COSCO", "WAN HAI", "PIL", "RCL", "OOCL", "HMM", "EMIRATES", "ZIM", "HAPAG-LLOYD"];
 export const tituloAgente = (n: string) => (n.length <= 3 ? n : n.charAt(0) + n.slice(1).toLowerCase());
 
-export const NAVIERAS_CON_AGENTE = ["MSC", "Maersk", "Yang Ming", "ZIM", "Evergreen", "CMA CGM", "ONE", "COSCO", "Wan Hai", "Hapag-Lloyd", "TS Lines", "Sinokor", "PIL", "RCL", "OOCL", "HMM", "Emirates", "IFS"];  // IFS: coloader LCL (lista de la cuenta AV2, 16 dic 2026)
+export const NAVIERAS_CON_AGENTE = ["MSC", "Maersk", "Yang Ming", "ZIM", "Evergreen", "CMA CGM", "ONE", "COSCO", "Wan Hai", "Hapag-Lloyd", "TS Lines", "Sinokor", "PIL", "RCL", "OOCL", "HMM", "Emirates", "IFS", "CTL"];  // IFS: coloader LCL (lista de la cuenta AV2, 16 dic 2026)
 
 // Prefijos de contenedores propios (los rentados, como TEMU o TGBU, no delatan naviera).
 const CONTENEDORES: [string, string[]][] = [
