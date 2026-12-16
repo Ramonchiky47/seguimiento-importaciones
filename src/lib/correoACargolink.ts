@@ -36,10 +36,17 @@ export type OperacionCl = {
   ata: string | null;
   dias_libres_demora: number | string | null;
   mov_ata: string | null;
+  type: string | null;
+  telex_house_bl: string | null;
+  telex_master_bl: string | null;
+  revalidacion: string | null;
+  mov_hbl: string | null;
+  mov_mbl: string | null;
+  mov_rev: string | null;
 };
 // Lo que reporta la naviera (tracking_naviera, ya leído con detalleNaviera).
 export type NavieraConfirma = { naviera: string; eta: string | null; zarpes: string[]; buque: string | null } | null;
-export type Cambio = { etapa: "atd" | "eta" | "origen" | "ata"; valores: Record<string, string>; detalle: string };
+export type Cambio = { etapa: "atd" | "eta" | "origen" | "ata" | "hbl" | "mbl" | "rev"; valores: Record<string, string>; detalle: string };
 export type Rechazo = { campo: string; valor: string; motivo: string };
 
 const MESES: Record<string, number> = {
@@ -241,6 +248,35 @@ export function cambiosDesdeCorreo(
     else if (op.mov_ata === "FINALIZADO") no("Días libres", diasTxt, "La etapa ATA ya está finalizada en Cargolink.");
     else if (inestable(d, "dias_libres_n") || inestable(d, "dias_libres")) no("Días libres", diasTxt, "Cambia de ida y vuelta en la cadena de correos.");
     else cambios.push({ etapa: "ata", valores: { dias_demora: String(n) }, detalle: `Días libres ${n} (correo: "${diasTxt}")` });
+  }
+
+  // Telex MBL / HBL y revalidación (Ramón, 16 dic 2026): el agente de correos solo los anota
+  // cuando el mensaje lo afirma ("tlx MBL receipt", "HBL telex released", "BL revalidado"),
+  // con la fecha de ese mensaje. Se guardan sin finalizar y solo si Cargolink no tiene fecha.
+  const frase = (k: string) =>
+    (texto(d.documentos_txt).split(" | ").find((x) => x.startsWith(`${k}: `)) ?? "").slice(k.length + 2, k.length + 2 + 120);
+  const minimoDoc = op.fecha?.slice(0, 10) ?? "";
+  const esLcl = (op.type ?? "").toUpperCase().startsWith("LCL");
+  const terminada = (mov: string | null) => mov === "FINALIZADO" || mov === "NO_APLICA";
+  for (const [k, etapa, campo, actual, mov, nombreDoc] of [
+    ["telex_hbl", "hbl", "fecha_telex_house_bl", op.telex_house_bl, op.mov_hbl, "Telex HBL"],
+    ["telex_mbl", "mbl", "fecha_telex_master_bl", op.telex_master_bl, op.mov_mbl, "Telex MBL"],
+  ] as const) {
+    const f = texto(d[k]);
+    if (!f || !vacio(actual)) continue;
+    if (etapa === "mbl" && esLcl) continue; // En LCL el telex del MBL es del coloader: no aplica.
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || f > hoy || f < minimoDoc) no(nombreDoc, f, "Fecha del mensaje fuera de rango (antes del booking o futura).");
+    else if (terminada(mov)) no(nombreDoc, f, "La etapa ya está finalizada en Cargolink.");
+    else cambios.push({ etapa, valores: { [campo]: f }, detalle: `${nombreDoc} ${f} (correo: "${frase(k)}")` });
+  }
+  const rev = texto(d.revalidacion);
+  if (rev && vacio(op.revalidacion)) {
+    const llegada = (op.ata && !op.ata.startsWith("0000") ? op.ata : op.eta)?.slice(0, 10) ?? "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rev) || rev > hoy || rev < minimoDoc) no("Revalidación", rev, "Fecha del mensaje fuera de rango (antes del booking o futura).");
+    else if (!llegada) no("Revalidación", rev, "Sin ETA ni ATA para validar la fecha.");
+    else if (rev < sumarDias(llegada, -20)) no("Revalidación", rev, `Muy lejos del arribo (${llegada}): puede ser de otro embarque de la cadena.`);
+    else if (terminada(op.mov_rev)) no("Revalidación", rev, "La etapa ya está finalizada en Cargolink.");
+    else cambios.push({ etapa: "rev", valores: { fecha_revalidacion: rev }, detalle: `Revalidación ${rev} (correo: "${frase("revalidacion")}")` });
   }
   return { cambios, rechazos };
 }

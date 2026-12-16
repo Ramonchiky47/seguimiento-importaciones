@@ -10,6 +10,7 @@ const GRUPOS: { label: string; tabs: Tab[] }[] = [
   {
     label: "Operación",
     tabs: [
+      { href: "/track/bandeja", label: "Bandeja (solo / vigilar / acción)" },
       { href: "/track/mi-dia", label: "Mi día" },
       { href: "/track/tablero", label: "Tablero" },
       { href: "/track/operaciones", label: "Operaciones Marítima" },
