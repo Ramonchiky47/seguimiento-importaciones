@@ -84,6 +84,7 @@ export async function GET(request: Request) {
     const r = cambiosDesdeCorreo(c, op, navs.get(c.id_booking) ?? null, usadosPorOtro(c.id_booking), hoy);
     if (r.cambios.length || r.rechazos.length) plan.push({ id_booking: c.id_booking, no_booking: c.no_booking, fuente: fuenteCorreo(c), ...r });
   }
+  const EN_PAUSA = new Set(["hbl", "mbl", "rev"]);
   const conCambios = plan.filter((p) => p.cambios.length);
   if (probar) return Response.json({ ok: true, probar: true, bookings: conCambios.length, plan });
 
@@ -93,6 +94,8 @@ export async function GET(request: Request) {
   for (const p of conCambios) {
     if (Date.now() - inicio > PRESUPUESTO_MS) break;
     for (const c of p.cambios) {
+      // Ramón (16 dic 2026): telex y revalidación en pausa hasta que revise la lista; solo se proponen.
+      if (EN_PAUSA.has(c.etapa)) continue;
       const r = await guardarEtapaCon({ supabase, ...SISTEMA }, p.id_booking, c.etapa, "EDICION", c.valores, {
         soloVacios: true,
         fuente: `${c.detalle} · ${p.fuente}`,
