@@ -153,6 +153,12 @@ export function cambiosDesdeCorreo(
     else if (validas.length !== 1) {
       no("ATD", atdTxt, lecturas(atdTxt).some((f) => f > hoy) ? "Fecha futura: es un ETD, aún no zarpa." : "Sin fecha completa (día, mes y año) o se puede leer de dos formas.");
     } else if (validas[0] !== texto(d.atd_iso) && !(sinAnio && !texto(d.atd_iso))) no("ATD", atdTxt, "No coincide con la fecha que leyó el agente.");
+    // Ramón (16 dic 2026): en LCL el aviso de zarpe del coloader es la fuente del zarpe (la naviera casi
+    // nunca rastrea el consolidado). Si la naviera sí reporta un zarpe distinto, manda la naviera.
+    else if (!nav?.zarpes.length && /^LCL/i.test(String(op.type ?? ""))) {
+      atd = validas[0];
+      cambios.push({ etapa: "atd", valores: { fecha_atd: atd }, detalle: `ATD ${atd} (aviso del coloader: "${atdTxt}")` });
+    }
     else if (!nav?.zarpes.length) no("ATD", atdTxt, "La naviera aún no confirma el zarpe.");
     else if (!nav.zarpes.includes(validas[0])) no("ATD", atdTxt, `La naviera reporta otro zarpe (${nav.zarpes.join(", ")}).`);
     else {
