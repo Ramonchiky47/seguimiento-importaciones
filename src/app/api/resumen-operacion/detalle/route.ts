@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     admin
       .from("operaciones_maritima")
       .select(
-        "no_booking, type, servicio, cliente, ejecutivo, shipper, consignatario, agente_extranjero, incoterm, mercancia, origen, destino, pod, mbl, contenedores, etd_atd, eta, ata, revalidacion, telex_master_bl, telex_house_bl, dias_libres_demora",
+        "no_booking, type, servicio, cliente, ejecutivo, shipper, consignatario, agente_extranjero, incoterm, mercancia, origen, destino, pod, mbl, contenedores, atd_zarpe_real:etd_atd, eta_estimada:eta, ata_arribo_real:ata, revalidacion, telex_master_bl, telex_house_bl, dias_libres_demora",
       )
       .eq("id_booking", idBooking)
       .maybeSingle(),
