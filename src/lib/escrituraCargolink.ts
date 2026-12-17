@@ -146,7 +146,9 @@ export async function guardarEtapaCon(
       }
       for (const k of Object.keys(cambios)) {
         const v = String(actual[k] ?? "").trim();
-        if (v && !v.startsWith("0000")) delete cambios[k];
+        // "0" es vacío para Cargolink (días libres sin capturar): 17 dic 2026, los días libres
+        // de los correos se reportaban como aplicados sin escribirse.
+        if (v && !v.startsWith("0000") && v !== "0") delete cambios[k];
       }
       if (Object.keys(cambios).length === 0) return { ok: true, mensaje: `${etapa.label}: Cargolink ya tenía el dato; no se cambió nada.` };
     }
