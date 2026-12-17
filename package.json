@@ -10,7 +10,6 @@
     "sync:coloader": "tsx scripts/run_coloader_agent.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.22.0",
     "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.111.0",
     "jspdf": "^4.2.1",

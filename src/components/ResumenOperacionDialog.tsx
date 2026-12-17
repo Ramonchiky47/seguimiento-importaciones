@@ -1,14 +1,14 @@
 "use client";
 
-// Botón "Resumen de Operación" del detalle del booking (Ramón, 17 dic 2026): arriba el resumen
-// corto que redacta Claude con los correos (resumen_operacion.py); la cronología detallada solo
-// se redacta si la piden (/api/resumen-operacion/detalle); al final, plegados, los correos de
-// respaldo guardados antes de eliminarlos de Outlook (correos_booking).
+// Botón "Resumen de Operación" del detalle del booking (Ramón, 17 dic 2026). Sin IA y sin costo:
+// el resumen se arma al abrir la ventana con datos respaldados (Cargolink, correos, naviera; ver
+// lib/resumenOperacion.ts). Al final, plegados, los correos de respaldo guardados antes de
+// eliminarlos de Outlook (correos_booking).
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { armarResumen, fechaCorta, type Fuente, type ResumenArmado } from "@/lib/resumenOperacion";
 
-type Resumen = { resumen: string; correos_usados: number; generado_at: string; detalle: string | null; detalle_at: string | null };
 type Correo = { id: number; fecha: string | null; de: string | null; para: string | null; asunto: string | null; texto: string | null };
 
 const fechaHora = (s: string | null) =>
@@ -16,96 +16,59 @@ const fechaHora = (s: string | null) =>
     ? new Date(s).toLocaleString("es-MX", { timeZone: "America/Mexico_City", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
     : "—";
 
-// Markdown sencillo del resumen: **negritas**, *cursivas*, viñetas "- " y párrafos.
-function enLinea(t: string): ReactNode[] {
-  return t.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g).map((p, i) =>
-    p.startsWith("**") && p.endsWith("**") ? (
-      <strong key={i}>{p.slice(2, -2)}</strong>
-    ) : p.startsWith("*") && p.endsWith("*") && p.length > 2 ? (
-      <em key={i}>{p.slice(1, -1)}</em>
-    ) : (
-      <Fragment key={i}>{p}</Fragment>
-    ),
-  );
-}
-
-function Markdown({ texto }: { texto: string }) {
-  const bloques: ReactNode[] = [];
-  let lista: string[] = [];
-  const cerrarLista = () => {
-    if (lista.length) {
-      bloques.push(
-        <ul key={`l${bloques.length}`} className="ml-5 list-disc space-y-1.5">
-          {lista.map((x, i) => (
-            <li key={i}>{enLinea(x)}</li>
-          ))}
-        </ul>,
-      );
-      lista = [];
-    }
-  };
-  for (const linea of texto.split("\n")) {
-    const l = linea.trim();
-    if (/^[-*•]\s+/.test(l)) {
-      lista.push(l.replace(/^[-*•]\s+/, ""));
-      continue;
-    }
-    cerrarLista();
-    if (!l) continue;
-    const h = l.match(/^#{1,4}\s+(.*)$/);
-    bloques.push(
-      h || /^\*\*[^*]+\*\*$/.test(l) ? (
-        <h3 key={`h${bloques.length}`} className="pt-2 text-base font-bold text-slate-900 dark:text-slate-100">
-          {(h ? h[1] : l).replace(/\*\*/g, "")}
-        </h3>
-      ) : (
-        <p key={`p${bloques.length}`}>{enLinea(l)}</p>
-      ),
-    );
-  }
-  cerrarLista();
-  return <div className="space-y-3 text-sm leading-relaxed text-slate-800 dark:text-slate-200">{bloques}</div>;
-}
+const COLOR: Record<Fuente, string> = {
+  Cargolink: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  Correo: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
+  Naviera: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+};
 
 export function ResumenOperacionDialog({ idBooking, noBooking, onClose }: { idBooking: number; noBooking: string; onClose: () => void }) {
-  const [resumen, setResumen] = useState<Resumen | null>(null);
+  const [resumen, setResumen] = useState<ResumenArmado | null>(null);
   const [correos, setCorreos] = useState<Correo[] | null>(null);
+  const [todos, setTodos] = useState(false);
   const [abierto, setAbierto] = useState<number | null>(null);
-  const [detalle, setDetalle] = useState<{ texto: string; at: string | null } | null>(null);
-  const [pidiendo, setPidiendo] = useState(false);
-  const [errorDetalle, setErrorDetalle] = useState<string | null>(null);
-
-  const pedirDetalle = async () => {
-    setPidiendo(true);
-    setErrorDetalle(null);
-    try {
-      const r = await fetch("/api/resumen-operacion/detalle", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idBooking }),
-      });
-      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; detalle?: string; generado_at?: string; error?: string };
-      if (d.ok && d.detalle) setDetalle({ texto: d.detalle, at: d.generado_at ?? null });
-      else setErrorDetalle(d.error ?? "No se pudo redactar la cronología.");
-    } catch {
-      setErrorDetalle("No se pudo conectar; intenta de nuevo.");
-    } finally {
-      setPidiendo(false);
-    }
-  };
 
   useEffect(() => {
     const supabase = createClient();
     void Promise.all([
-      supabase.from("resumen_operacion").select("resumen, correos_usados, generado_at, detalle, detalle_at").eq("id_booking", idBooking).maybeSingle(),
+      supabase.from("operaciones_maritima_vista").select("*").eq("id_booking", idBooking).maybeSingle(),
+      supabase.from("track_embarques").select("etapa, semaforo, siguiente_hito, siguiente_fecha, max_dias_atraso").eq("id_booking", idBooking).maybeSingle(),
+      supabase.from("info_correos").select("datos").eq("id_booking", idBooking).order("fecha_correo", { ascending: false }).limit(1).maybeSingle(),
+      supabase
+        .from("tracking_naviera")
+        .select("naviera, eta_naviera, ata_naviera, ultimo_evento, ultimo_evento_fecha, consultado_at")
+        .eq("id_booking", idBooking)
+        .eq("ok", true)
+        .order("consultado_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("bitacora_cargolink")
+        .select("etapa, ok, valores, valores_antes, usuario_nombre, created_at")
+        .eq("id_booking", idBooking)
+        .order("created_at", { ascending: true }),
+      supabase.from("referencias_rastreo").select("tipo, valor, confirmado").eq("id_booking", idBooking).eq("activo", true).neq("confirmado", false),
       supabase.from("correos_booking").select("id, fecha, de, para, asunto, texto").eq("id_booking", idBooking).order("fecha", { ascending: true }),
-    ]).then(([r, c]) => {
-      const res = (r.data as Resumen | null) ?? null;
-      setResumen(res?.resumen ? res : null);
-      if (res?.detalle) setDetalle({ texto: res.detalle, at: res.detalle_at });
-      setCorreos((c.data as Correo[] | null) ?? []);
+    ]).then(([op, track, info, nav, bit, refs, c]) => {
+      const lista = (c.data as Correo[] | null) ?? [];
+      setCorreos(lista);
+      if (op.data) {
+        setResumen(
+          armarResumen({
+            op: op.data as Record<string, unknown>,
+            track: (track.data as Record<string, unknown> | null) ?? null,
+            info: (info.data as Record<string, unknown> | null) ?? null,
+            naviera: (nav.data as Record<string, unknown> | null) ?? null,
+            bitacora: (bit.data as Record<string, unknown>[] | null) ?? [],
+            referencias: (refs.data as Record<string, unknown>[] | null) ?? [],
+            correos: lista,
+          }),
+        );
+      }
     });
   }, [idBooking]);
+
+  const hitos = resumen ? (todos ? resumen.hitos : resumen.hitos.filter((h) => h.clave)) : [];
 
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 p-4" onClick={onClose}>
@@ -118,11 +81,7 @@ export function ResumenOperacionDialog({ idBooking, noBooking, onClose }: { idBo
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Resumen de Operación · {noBooking}</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {resumen
-                ? `Redactado con ${resumen.correos_usados} correos · ${fechaHora(resumen.generado_at)}`
-                : "Armado con los correos de Outlook del booking"}
-            </p>
+            <p className="mt-0.5 text-xs text-slate-500">Armado con Cargolink, los correos y el rastreo de la naviera. Cada dato dice de dónde salió.</p>
           </div>
           <button
             type="button"
@@ -136,49 +95,57 @@ export function ResumenOperacionDialog({ idBooking, noBooking, onClose }: { idBo
           </button>
         </div>
 
-        <div className="space-y-5 p-5">
+        <div className="space-y-5 p-5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
           {correos === null ? (
-            <p className="text-sm text-slate-500">Cargando…</p>
-          ) : resumen ? (
-            <Markdown texto={resumen.resumen} />
+            <p className="text-slate-500">Cargando…</p>
+          ) : !resumen ? (
+            <p className="text-slate-500">No se encontró el booking.</p>
           ) : (
-            <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-              {correos.length
-                ? "El resumen corto de este booking aún no se redacta. Puedes pedir la cronología detallada o revisar los correos de respaldo."
-                : "No hay correos guardados de este booking."}
-            </p>
-          )}
+            <>
+              <section>
+                <h3 className="mb-1 text-base font-bold text-slate-900 dark:text-slate-100">En pocas palabras</h3>
+                <p>{resumen.pocasPalabras}</p>
+              </section>
 
-          {correos && correos.length > 0 && (
-            <section className="rounded-md border border-slate-200 p-3 dark:border-slate-700">
-              {detalle ? (
-                <>
-                  <h3 className="mb-2 text-sm font-bold text-slate-900 dark:text-slate-100">Cronología detallada</h3>
-                  <Markdown texto={detalle.texto} />
-                  {detalle.at && <p className="mt-2 text-xs text-slate-500">Redactada {fechaHora(detalle.at)}</p>}
-                </>
-              ) : (
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={pedirDetalle}
-                    disabled={pidiendo}
-                    className="flex min-h-10 items-center gap-2 rounded-md bg-[#16232f] px-3 text-sm font-semibold text-white hover:bg-[#22364a] disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900"
-                  >
-                    {pidiendo ? "Redactando… (puede tardar un minuto)" : "Ver cronología detallada"}
-                  </button>
-                  <span className="text-xs text-slate-500">Fecha por fecha: cotizaciones, montos, cambios y quién hizo qué.</span>
+              <section>
+                <div className="mb-1 flex items-center justify-between gap-3">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{todos ? "Todos los hitos" : "Hitos clave"}</h3>
+                  {resumen.hitos.length > hitos.length || todos ? (
+                    <button type="button" onClick={() => setTodos(!todos)} className="text-xs font-semibold text-sky-700 hover:underline dark:text-sky-400">
+                      {todos ? "Ver solo los clave" : `Ver todos (${resumen.hitos.length})`}
+                    </button>
+                  ) : null}
                 </div>
-              )}
-              {errorDetalle && <p className="mt-2 text-sm text-red-600">{errorDetalle}</p>}
-            </section>
+                {hitos.length ? (
+                  <ul className="space-y-1.5">
+                    {hitos.map((h, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="w-16 shrink-0 font-semibold tabular-nums">{fechaCorta(h.fecha)}</span>
+                        <span className="min-w-0 flex-1">{h.texto}</span>
+                        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${COLOR[h.fuente]}`}>{h.fuente}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-slate-500">Sin hitos registrados todavía.</p>
+                )}
+              </section>
+
+              <section>
+                <h3 className="mb-1 text-base font-bold text-slate-900 dark:text-slate-100">Dónde está hoy</h3>
+                <ul className="ml-5 list-disc space-y-1">
+                  {resumen.hoy.map((x, i) => (
+                    <li key={i}>{x}</li>
+                  ))}
+                </ul>
+              </section>
+            </>
           )}
 
           {correos && correos.length > 0 && (
             <details>
-              <summary className="cursor-pointer text-sm font-bold text-slate-700 dark:text-slate-300">Correos de respaldo ({correos.length})</summary>
-              <div className="mt-2">
-              <ol className="divide-y divide-slate-100 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+              <summary className="cursor-pointer font-bold text-slate-700 dark:text-slate-300">Correos de respaldo ({correos.length})</summary>
+              <ol className="mt-2 divide-y divide-slate-100 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
                 {correos.map((c) => (
                   <li key={c.id}>
                     <button
@@ -188,20 +155,19 @@ export function ResumenOperacionDialog({ idBooking, noBooking, onClose }: { idBo
                     >
                       <span className="w-36 shrink-0 text-xs tabular-nums text-slate-500">{fechaHora(c.fecha)}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-200">{c.asunto || "(sin asunto)"}</span>
+                        <span className="block truncate font-medium">{c.asunto || "(sin asunto)"}</span>
                         <span className="block truncate text-xs text-slate-500">{c.de}</span>
                       </span>
                     </button>
                     {abierto === c.id && (
                       <div className="border-t border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
                         {c.para && <p className="mb-1 text-xs text-slate-500">Para: {c.para}</p>}
-                        <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap font-sans text-sm text-slate-700 dark:text-slate-300">{c.texto || "(sin texto)"}</pre>
+                        <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap font-sans text-slate-700 dark:text-slate-300">{c.texto || "(sin texto)"}</pre>
                       </div>
                     )}
                   </li>
                 ))}
               </ol>
-              </div>
             </details>
           )}
         </div>
