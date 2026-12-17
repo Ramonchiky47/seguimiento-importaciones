@@ -68,7 +68,7 @@ const sumarDias = (f: string, n: number) => new Date(Date.parse(f) + n * 8640000
 // "10.1", "20/10" o "22 OCTUBRE" no bastan. Si día y mes se pueden leer de dos
 // formas (04/11/2026) regresa las dos.
 export function lecturas(texto: string): string[] {
-  const t = texto.trim().toUpperCase();
+  const t = texto.trim().toUpperCase().replace(/\s*\(.*$/, "").trim();
   let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
   if (m) return [iso(+m[1], +m[2], +m[3])].filter(Boolean) as string[];
   m = t.match(/^(\d{1,2})[-/ ]([A-Z]{3})[A-Z]*[-/ ,]+(\d{4})$/);
@@ -168,13 +168,20 @@ export function cambiosDesdeCorreo(
   }
 
   // ETA: después del zarpe y a 75 días o menos; si la naviera da otra, manda la naviera.
+  // Ramón (17 dic 2026): sin zarpe todavía, la ETA del correo se guarda (sin finalizar) validándola
+  // contra el ETD (Cargolink o el mismo correo); debe ser futura.
   const etaTxt = texto(d.eta);
   if (etaTxt && vacio(op.eta)) {
-    const base = op.etd_atd?.slice(0, 10) ?? atd;
+    const etdIso = /^\d{4}-\d{2}-\d{2}$/.test(texto(d.etd_iso)) ? texto(d.etd_iso) : null;
+    const etdBase = (op.fecha_estimada && /^\d{4}-\d{2}-\d{2}/.test(op.fecha_estimada) ? op.fecha_estimada.slice(0, 10) : null) ?? etdIso;
+    const sinZarpe = !op.etd_atd && !atd;
+    const base = op.etd_atd?.slice(0, 10) ?? atd ?? (etdBase && etdBase > hoy ? hoy : etdBase);
     const etaSinAnio = lecturas(etaTxt).length ? null : lecturaSinAnio(etaTxt, c.fecha_correo);
-    const validas = (etaSinAnio ? [etaSinAnio] : lecturas(etaTxt)).filter((f) => base && f > base && f <= sumarDias(base, 75));
+    const validas = (etaSinAnio ? [etaSinAnio] : lecturas(etaTxt)).filter(
+      (f) => base && f > base && f <= sumarDias(base, 75) && (!sinZarpe || (f > hoy && (!etdBase || f > etdBase))),
+    );
     const atdCorreo = texto(d.atd_iso);
-    if (!base) no("ETA", etaTxt, "Sin zarpe (ATD) para validar la fecha.");
+    if (!base) no("ETA", etaTxt, "Sin zarpe (ATD) ni salida estimada (ETD) para validar la fecha.");
     else if (op.etd_atd && /^\d{4}-\d{2}-\d{2}$/.test(atdCorreo) && atdCorreo !== op.etd_atd.slice(0, 10)) {
       no("ETA", etaTxt, `El correo trae otro zarpe (${atdCorreo}) que Cargolink (${op.etd_atd.slice(0, 10)}).`);
     }
