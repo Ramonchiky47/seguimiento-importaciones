@@ -23,7 +23,9 @@ export const maxDuration = 300;
 const PRESUPUESTO_MS = 260_000;
 // Indicación de Ramón (6 nov): la Aplicación por sistema solo guarda (EDICION), nunca "Guardar y finalizar".
 // Por eso "eta_finalizar" (solo finalizaba la ETA) ya no se aplica sola: queda para el operativo.
-const TIPOS = ["eta_naviera", "ata_naviera", "transbordo", "eta", "dias", "eta_naviera_info", "ata_naviera_info"];
+// Ramón (17 dic 2026): los días libres generan pérdida de dinero; solo se escriben con respaldo
+// (correo, en aplicar-correos). La propuesta "dias" es una estadística de otros bookings: ya no se aplica sola.
+const TIPOS = ["eta_naviera", "ata_naviera", "transbordo", "eta", "eta_naviera_info", "ata_naviera_info"];
 const MAX_DIAS_LIBERAR = 30;
 
 type Propuesta = {
