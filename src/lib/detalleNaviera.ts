@@ -142,14 +142,17 @@ export function detalleNaviera(naviera: string, respuesta: unknown): DetalleNavi
   }
 }
 
-// Zarpe real según la naviera: el primer evento ya ocurrido de carga o salida del buque.
+// Zarpe real según la naviera: la salida del buque del puerto de carga. Si la naviera solo
+// reporta la carga a bordo, esa fecha; si reporta las dos, la salida (si es hasta 3 días después
+// de la carga: una salida más tardía es de un transbordo).
 export function zarpeSegunNaviera(eventos: EventoNaviera[]): string | null {
-  return (
-    eventos
-      .filter((e) => e.real && e.fecha && /load|depart|zarpe|sail|cargado|on board/i.test(e.evento) && !/empty|vac/i.test(e.evento))
-      .map((e) => e.fecha as string)
-      .sort()[0] ?? null
-  );
+  const reales = eventos.filter((e) => e.real && e.fecha && !/empty|vac/i.test(e.evento));
+  const primero = (re: RegExp) => reales.filter((e) => re.test(e.evento)).map((e) => e.fecha as string).sort()[0] ?? null;
+  const carga = primero(/load|cargado|on board/i);
+  const salida = primero(/depart|zarpe|sail/i);
+  if (carga && salida && salida >= carga && Date.parse(salida) - Date.parse(carga) <= 3 * 86400000) return salida;
+  if (carga && salida) return carga < salida ? carga : salida;
+  return carga ?? salida;
 }
 
 // Lo que el detalle usa de tracking_naviera (solo si la naviera respondió).
