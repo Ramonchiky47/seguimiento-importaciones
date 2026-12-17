@@ -10,6 +10,7 @@ import { PropuestoCelda } from "@/components/PropuestoCelda";
 import { CapturaArribo, CapturaTransito, VentanaCaptura, resumenGrupo, semaforo } from "@/components/CapturaGrupo";
 import { cargolinkDeHito, propuestosPorHito, type NavieraPropuesto } from "@/lib/propuestoHito";
 import { ResumenComercialDialog } from "@/components/ResumenComercialDialog";
+import { ResumenOperacionDialog } from "@/components/ResumenOperacionDialog";
 import { NAVIERAS_CON_AGENTE, coincideRazonSocial, ligaRastreo, navieraRastreo, nombreNaviera } from "@/lib/navieras";
 import type { ResumenNaviera } from "@/lib/detalleNaviera";
 import {
@@ -248,6 +249,7 @@ export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean })
   // Etapa de Cargolink abierta en la ventana de detalle (clave his_mov_*).
   const [etapaAbierta, setEtapaAbierta] = useState<{ clave: string; label: string; n: number } | null>(null);
   const [pdfNotArribo, setPdfNotArribo] = useState(false);
+  const [resumenOp, setResumenOp] = useState(false);
   // Etapas en Cargolink: en ventana aparte para dejar limpia la pantalla (Ramón, 9 nov).
   const [verEtapas, setVerEtapas] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -423,6 +425,9 @@ export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean })
           }}
         />
       )}
+      {idBooking !== null && op && resumenOp && (
+        <ResumenOperacionDialog idBooking={idBooking} noBooking={String(op.no_booking ?? "")} onClose={() => setResumenOp(false)} />
+      )}
       {idBooking !== null && op && pdfNotArribo && (
         <NotArriboDialog idBooking={idBooking} noBooking={texto(op.no_booking)} onCerrar={() => setPdfNotArribo(false)} />
       )}
@@ -474,6 +479,19 @@ export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean })
                   <path d="M4 12h3l2-5 4 10 2-5h5" />
                 </svg>
                 Cambio interactivo
+              </button>
+            )}
+            {op && idBooking !== null && (
+              <button
+                type="button"
+                onClick={() => setResumenOp(true)}
+                title="Cronología del booking armada con sus correos"
+                className="flex min-h-10 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M4 6h16M4 12h10M4 18h7" />
+                </svg>
+                Resumen de Operación
               </button>
             )}
             {op && correo?.datos?.evidencia && (
