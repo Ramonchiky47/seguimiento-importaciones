@@ -20,6 +20,9 @@ export async function GET(request: Request) {
   const probar = new URL(request.url).searchParams.get("probar") === "1";
   // ?etapas=origen,atd: solo esas etapas (corridas manuales revisadas con Ramón).
   const soloEtapas = (new URL(request.url).searchParams.get("etapas") ?? "").split(",").filter(Boolean);
+  // ?bookings=2610-4980-FCLI,...: solo esos bookings (lista aprobada por Ramón). Con lista, las etapas en
+  // pausa (telex/revalidación) se aplican si vienen pedidas en ?etapas=.
+  const soloBookings = new Set((new URL(request.url).searchParams.get("bookings") ?? "").split(",").map((x) => x.trim()).filter(Boolean));
 
   const inicio = Date.now();
   const supabase = createAdminClient();
@@ -86,7 +89,7 @@ export async function GET(request: Request) {
     if (r.cambios.length || r.rechazos.length) plan.push({ id_booking: c.id_booking, no_booking: c.no_booking, fuente: fuenteCorreo(c), ...r });
   }
   const EN_PAUSA = new Set(["hbl", "mbl", "rev"]);
-  const conCambios = plan.filter((p) => p.cambios.length);
+  const conCambios = plan.filter((p) => p.cambios.length && (!soloBookings.size || soloBookings.has(p.no_booking)));
   if (probar) return Response.json({ ok: true, probar: true, bookings: conCambios.length, plan });
 
   let aplicadas = 0;
@@ -96,7 +99,7 @@ export async function GET(request: Request) {
     if (Date.now() - inicio > PRESUPUESTO_MS) break;
     for (const c of p.cambios) {
       // Ramón (16 dic 2026): telex y revalidación en pausa hasta que revise la lista; solo se proponen.
-      if (EN_PAUSA.has(c.etapa)) continue;
+      if (EN_PAUSA.has(c.etapa) && !(soloBookings.size && soloEtapas.includes(c.etapa))) continue;
       if (soloEtapas.length && !soloEtapas.includes(c.etapa)) continue;
       const r = await guardarEtapaCon({ supabase, ...SISTEMA }, p.id_booking, c.etapa, "EDICION", c.valores, {
         soloVacios: true,
