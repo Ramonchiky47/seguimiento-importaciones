@@ -1,13 +1,14 @@
 "use client";
 
-// Botón "Resumen de Operación" del detalle del booking (Ramón, 17 dic 2026): la cronología
-// que redacta Claude con los correos del booking (resumen_operacion, resumen_operacion.py)
-// y, debajo, el historial de correos guardado antes de eliminarlos de Outlook (correos_booking).
+// Botón "Resumen de Operación" del detalle del booking (Ramón, 17 dic 2026): arriba el resumen
+// corto que redacta Claude con los correos (resumen_operacion.py); la cronología detallada solo
+// se redacta si la piden (/api/resumen-operacion/detalle); al final, plegados, los correos de
+// respaldo guardados antes de eliminarlos de Outlook (correos_booking).
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-type Resumen = { resumen: string; correos_usados: number; generado_at: string };
+type Resumen = { resumen: string; correos_usados: number; generado_at: string; detalle: string | null; detalle_at: string | null };
 type Correo = { id: number; fecha: string | null; de: string | null; para: string | null; asunto: string | null; texto: string | null };
 
 const fechaHora = (s: string | null) =>
@@ -70,14 +71,38 @@ export function ResumenOperacionDialog({ idBooking, noBooking, onClose }: { idBo
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [correos, setCorreos] = useState<Correo[] | null>(null);
   const [abierto, setAbierto] = useState<number | null>(null);
+  const [detalle, setDetalle] = useState<{ texto: string; at: string | null } | null>(null);
+  const [pidiendo, setPidiendo] = useState(false);
+  const [errorDetalle, setErrorDetalle] = useState<string | null>(null);
+
+  const pedirDetalle = async () => {
+    setPidiendo(true);
+    setErrorDetalle(null);
+    try {
+      const r = await fetch("/api/resumen-operacion/detalle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idBooking }),
+      });
+      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; detalle?: string; generado_at?: string; error?: string };
+      if (d.ok && d.detalle) setDetalle({ texto: d.detalle, at: d.generado_at ?? null });
+      else setErrorDetalle(d.error ?? "No se pudo redactar la cronología.");
+    } catch {
+      setErrorDetalle("No se pudo conectar; intenta de nuevo.");
+    } finally {
+      setPidiendo(false);
+    }
+  };
 
   useEffect(() => {
     const supabase = createClient();
     void Promise.all([
-      supabase.from("resumen_operacion").select("resumen, correos_usados, generado_at").eq("id_booking", idBooking).maybeSingle(),
+      supabase.from("resumen_operacion").select("resumen, correos_usados, generado_at, detalle, detalle_at").eq("id_booking", idBooking).maybeSingle(),
       supabase.from("correos_booking").select("id, fecha, de, para, asunto, texto").eq("id_booking", idBooking).order("fecha", { ascending: true }),
     ]).then(([r, c]) => {
-      setResumen((r.data as Resumen | null) ?? null);
+      const res = (r.data as Resumen | null) ?? null;
+      setResumen(res?.resumen ? res : null);
+      if (res?.detalle) setDetalle({ texto: res.detalle, at: res.detalle_at });
       setCorreos((c.data as Correo[] | null) ?? []);
     });
   }, [idBooking]);
@@ -119,14 +144,40 @@ export function ResumenOperacionDialog({ idBooking, noBooking, onClose }: { idBo
           ) : (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
               {correos.length
-                ? "El resumen de este booking aún no se redacta. Mientras tanto, abajo están sus correos por fecha."
+                ? "El resumen corto de este booking aún no se redacta. Puedes pedir la cronología detallada o revisar los correos de respaldo."
                 : "No hay correos guardados de este booking."}
             </p>
           )}
 
           {correos && correos.length > 0 && (
-            <section>
-              <h3 className="mb-2 text-sm font-bold text-slate-900 dark:text-slate-100">Correos ({correos.length})</h3>
+            <section className="rounded-md border border-slate-200 p-3 dark:border-slate-700">
+              {detalle ? (
+                <>
+                  <h3 className="mb-2 text-sm font-bold text-slate-900 dark:text-slate-100">Cronología detallada</h3>
+                  <Markdown texto={detalle.texto} />
+                  {detalle.at && <p className="mt-2 text-xs text-slate-500">Redactada {fechaHora(detalle.at)}</p>}
+                </>
+              ) : (
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={pedirDetalle}
+                    disabled={pidiendo}
+                    className="flex min-h-10 items-center gap-2 rounded-md bg-[#16232f] px-3 text-sm font-semibold text-white hover:bg-[#22364a] disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900"
+                  >
+                    {pidiendo ? "Redactando… (puede tardar un minuto)" : "Ver cronología detallada"}
+                  </button>
+                  <span className="text-xs text-slate-500">Fecha por fecha: cotizaciones, montos, cambios y quién hizo qué.</span>
+                </div>
+              )}
+              {errorDetalle && <p className="mt-2 text-sm text-red-600">{errorDetalle}</p>}
+            </section>
+          )}
+
+          {correos && correos.length > 0 && (
+            <details>
+              <summary className="cursor-pointer text-sm font-bold text-slate-700 dark:text-slate-300">Correos de respaldo ({correos.length})</summary>
+              <div className="mt-2">
               <ol className="divide-y divide-slate-100 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
                 {correos.map((c) => (
                   <li key={c.id}>
@@ -150,7 +201,8 @@ export function ResumenOperacionDialog({ idBooking, noBooking, onClose }: { idBo
                   </li>
                 ))}
               </ol>
-            </section>
+              </div>
+            </details>
           )}
         </div>
       </div>
