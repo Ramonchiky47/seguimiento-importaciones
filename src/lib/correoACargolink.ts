@@ -175,13 +175,13 @@ export function cambiosDesdeCorreo(
     const etdIso = /^\d{4}-\d{2}-\d{2}$/.test(texto(d.etd_iso)) ? texto(d.etd_iso) : null;
     const etdBase = (op.fecha_estimada && /^\d{4}-\d{2}-\d{2}/.test(op.fecha_estimada) ? op.fecha_estimada.slice(0, 10) : null) ?? etdIso;
     const sinZarpe = !op.etd_atd && !atd;
-    const base = op.etd_atd?.slice(0, 10) ?? atd ?? (etdBase && etdBase > hoy ? hoy : etdBase);
+    const base = op.etd_atd?.slice(0, 10) ?? atd ?? (etdBase && etdBase < hoy ? etdBase : hoy);
     const etaSinAnio = lecturas(etaTxt).length ? null : lecturaSinAnio(etaTxt, c.fecha_correo);
     const validas = (etaSinAnio ? [etaSinAnio] : lecturas(etaTxt)).filter(
       (f) => base && f > base && f <= sumarDias(base, 75) && (!sinZarpe || (f > hoy && (!etdBase || f > etdBase))),
     );
     const atdCorreo = texto(d.atd_iso);
-    if (!base) no("ETA", etaTxt, "Sin zarpe (ATD) ni salida estimada (ETD) para validar la fecha.");
+    if (!base) no("ETA", etaTxt, "Sin fecha para validar.");
     else if (op.etd_atd && /^\d{4}-\d{2}-\d{2}$/.test(atdCorreo) && atdCorreo !== op.etd_atd.slice(0, 10)) {
       no("ETA", etaTxt, `El correo trae otro zarpe (${atdCorreo}) que Cargolink (${op.etd_atd.slice(0, 10)}).`);
     }
