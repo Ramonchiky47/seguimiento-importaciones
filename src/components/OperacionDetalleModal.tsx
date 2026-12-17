@@ -538,14 +538,20 @@ export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean })
 
             {op && (
               <>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                  {indicador("Type", texto(op.type))}
-                  {indicador("ETA", fechaCorta(op.eta as string | null))}
-                  {indicador("ATA", fechaCorta(op.ata as string | null))}
-                  {indicador("Días libres", op.dias_libres_demora ? `${op.dias_libres_demora} días` : "—")}
-                  {indicador("Último día libre", fechaCorta(op.ultimo_dia_libre_demoras as string | null))}
-                  {indicador("Días demora", demoraTexto, demoraClase)}
-                </div>
+                {/* LCL (Ramón, 16 dic 2026): sin días libres, último día libre ni días de demora. */}
+                {(() => {
+                  const lcl = /^LCL/i.test(String(op.type ?? "")) || /LCL/i.test(String(op.no_booking ?? ""));
+                  return (
+                    <div className={`grid grid-cols-2 gap-2 sm:grid-cols-3 ${lcl ? "" : "lg:grid-cols-6"}`}>
+                      {indicador("Type", texto(op.type))}
+                      {indicador("ETA", fechaCorta(op.eta as string | null))}
+                      {indicador("ATA", fechaCorta(op.ata as string | null))}
+                      {!lcl && indicador("Días libres", op.dias_libres_demora ? `${op.dias_libres_demora} días` : "—")}
+                      {!lcl && indicador("Último día libre", fechaCorta(op.ultimo_dia_libre_demoras as string | null))}
+                      {!lcl && indicador("Días demora", demoraTexto, demoraClase)}
+                    </div>
+                  );
+                })()}
 
                 <section className="rounded-xl border border-slate-300 bg-white p-4 dark:border-slate-600 dark:bg-slate-900">
                   <h3 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-50">Datos generales</h3>
