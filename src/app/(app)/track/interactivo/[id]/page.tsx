@@ -64,7 +64,7 @@ export default async function TrackInteractivoBooking({
     motivo: !periodo.has(b.id_booking)
       ? "No está en Track"
       : periodo.get(b.id_booking) !== "desde"
-        ? "ATD antes del corte del 15 sep"
+        ? "ATD antes del corte del 2 nov"
         : null,
   }));
 

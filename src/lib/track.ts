@@ -147,11 +147,11 @@ export function mismoNombre(a: string | null | undefined, b: string | null | und
 }
 
 // Corte de Track por ATD real (vista track_embarques.periodo_atd): "desde" =
-// ATD real desde el 15 sep 2026 o sin ATD capturado; "antes" = ATD real
+// ATD real desde el 2 nov 2026 (antes 15 sep; Ramón, 17 dic 2026) o sin ATD capturado; "antes" = ATD real
 // anterior. Sin parámetro en la URL solo "desde".
 export const PERIODO_ATD = [
-  { label: "ATD desde 15 sep 2026 o sin ATD", codigo: "desde" },
-  { label: "ATD antes del 15 sep 2026", codigo: "antes" },
+  { label: "ATD desde 2 nov 2026 o sin ATD", codigo: "desde" },
+  { label: "ATD antes del 2 nov 2026", codigo: "antes" },
 ] as const;
 export const PERIODO_ATD_OPCIONES: string[] = PERIODO_ATD.map((p) => p.label);
 

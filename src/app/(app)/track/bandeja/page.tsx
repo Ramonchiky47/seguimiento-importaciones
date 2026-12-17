@@ -68,7 +68,7 @@ const GRUPOS: Record<Grupo, { titulo: string; texto: string; tab: string; pill: 
   },
   cerrar: {
     titulo: "Para cerrar",
-    texto: "En demora y zarparon antes del 15 sep. Se revisan y se cierran una sola vez.",
+    texto: "En demora y zarparon antes del 2 nov. Se revisan y se cierran una sola vez.",
     tab: "border-slate-500 text-slate-700 dark:text-slate-300",
     pill: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
   },
