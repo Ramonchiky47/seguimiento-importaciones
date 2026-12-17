@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SISTEMA, guardarEtapaCon } from "@/lib/escrituraCargolink";
-import { cambiosDesdeCorreo, fuenteCorreo, type Cambio, type CorreoInfo, type NavieraConfirma, type OperacionCl, type Rechazo } from "@/lib/correoACargolink";
+import { cambiosDesdeCorreo, fuenteCorreo, limpiarBl, type Cambio, type CorreoInfo, type NavieraConfirma, type OperacionCl, type Rechazo } from "@/lib/correoACargolink";
 import { detalleNaviera } from "@/lib/detalleNaviera";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +18,8 @@ export async function GET(request: Request) {
   const claves = [process.env.CRON_SECRET, process.env.SUPABASE_SERVICE_ROLE_KEY].filter(Boolean);
   if (!claves.some((c) => auth === `Bearer ${c}`)) return Response.json({ ok: false, error: "No autorizado." }, { status: 401 });
   const probar = new URL(request.url).searchParams.get("probar") === "1";
+  // ?etapas=origen,atd: solo esas etapas (corridas manuales revisadas con Ramón).
+  const soloEtapas = (new URL(request.url).searchParams.get("etapas") ?? "").split(",").filter(Boolean);
 
   const inicio = Date.now();
   const supabase = createAdminClient();
@@ -44,23 +46,22 @@ export async function GET(request: Request) {
           "id_booking, fecha, etd_atd, eta, mbl, buque:datos->>buque, no_viaje:datos->>no_viaje, hbl:datos->>no_agentes, mov_atd:datos->>his_mov_atd, mov_eta:datos->>his_mov_eta, mov_origen:datos->>his_mov_origen, fecha_estimada:datos->>fecha_estimada, ata, dias_libres_demora, mov_ata:datos->>his_mov_ata, type, telex_house_bl, telex_master_bl, revalidacion, mov_hbl:datos->>his_mov_hbl_telex, mov_mbl:datos->>his_mov_mbl_telex, mov_rev:datos->>his_mov_rev",
         )
         .in("id_booking", lote),
-      supabase.from("tracking_naviera").select("id_booking, naviera, eta_naviera, respuesta").eq("ok", true).in("id_booking", lote),
+      supabase.from("tracking_naviera").select("id_booking, naviera, eta_naviera, respuesta, referencia").eq("ok", true).in("id_booking", lote),
     ]);
     for (const x of (o ?? []) as OperacionCl[]) ops.set(x.id_booking, x);
-    for (const x of (t ?? []) as { id_booking: number; naviera: string; eta_naviera: string | null; respuesta: unknown }[]) {
+    for (const x of (t ?? []) as { id_booking: number; naviera: string; eta_naviera: string | null; respuesta: unknown; referencia: string | null }[]) {
       const det = detalleNaviera(x.naviera, x.respuesta);
       // Zarpes: fechas de carga o salida del buque que ya ocurrieron.
       const zarpes = (det?.eventos ?? [])
         .filter((e) => e.real && e.fecha && /load|depart|zarpe|sail|cargado|on board/i.test(e.evento) && !/empty|vac/i.test(e.evento))
         .map((e) => e.fecha as string);
-      navs.set(x.id_booking, { naviera: x.naviera, eta: x.eta_naviera, zarpes: [...new Set(zarpes)], buque: det?.buque ?? null });
+      navs.set(x.id_booking, { naviera: x.naviera, eta: x.eta_naviera, zarpes: [...new Set(zarpes)], buque: det?.buque ?? null, referencia: x.referencia });
     }
   }
 
   // MBL / HBL que ya usa otro booking (un BL copiado de otro correo no se pasa).
-  const texto = (v: unknown) => (typeof v === "string" ? v.trim().toUpperCase() : "");
-  const mbls = [...new Set([...correos.values()].map((c) => texto(c.datos.mbl)).filter(Boolean))];
-  const hbls = [...new Set([...correos.values()].map((c) => texto(c.datos.hbl)).filter(Boolean))];
+  const mbls = [...new Set([...correos.values()].map((c) => limpiarBl(c.datos.mbl)).filter(Boolean))];
+  const hbls = [...new Set([...correos.values()].map((c) => limpiarBl(c.datos.hbl)).filter(Boolean))];
   const usadosPor = { mbl: new Map<string, number>(), hbl: new Map<string, number>() };
   for (let i = 0; i < Math.max(mbls.length, hbls.length); i += 200) {
     const [{ data: m }, { data: h }] = await Promise.all([
@@ -96,6 +97,7 @@ export async function GET(request: Request) {
     for (const c of p.cambios) {
       // Ramón (16 dic 2026): telex y revalidación en pausa hasta que revise la lista; solo se proponen.
       if (EN_PAUSA.has(c.etapa)) continue;
+      if (soloEtapas.length && !soloEtapas.includes(c.etapa)) continue;
       const r = await guardarEtapaCon({ supabase, ...SISTEMA }, p.id_booking, c.etapa, "EDICION", c.valores, {
         soloVacios: true,
         fuente: `${c.detalle} · ${p.fuente}`,

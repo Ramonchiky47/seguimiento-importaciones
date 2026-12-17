@@ -45,7 +45,10 @@ export type OperacionCl = {
   mov_rev: string | null;
 };
 // Lo que reporta la naviera (tracking_naviera, ya leído con detalleNaviera).
-export type NavieraConfirma = { naviera: string; eta: string | null; zarpes: string[]; buque: string | null } | null;
+export type NavieraConfirma = { naviera: string; eta: string | null; zarpes: string[]; buque: string | null; referencia?: string | null } | null;
+// "C237045767 --Pending for Telex", "ALSZ26100364 (WAITING TELEX)" -> solo el número.
+export const limpiarBl = (v: unknown) =>
+  (typeof v === "string" ? v : "").toUpperCase().replace(/\s*-*\s*\(?\s*(PENDING|WAITING)\b.*$/, "").trim();
 export type Cambio = { etapa: "atd" | "eta" | "origen" | "ata" | "hbl" | "mbl" | "rev"; valores: Record<string, string>; detalle: string };
 export type Rechazo = { campo: string; valor: string; motivo: string };
 
@@ -120,7 +123,7 @@ const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const MBL = /^((MEDU|MSCU|MAEU|SUDU|MRKU|COSU|ZIMU|EGLV|ONEY|HLCU|HDMU|CMDU|YMJA|OOLU|WHLC|PCIU|EMIV|SMLM|KMTU|SNKO)[A-Z0-9]{6,14}|\d{9})$/;
 const MAERSK = /MAERSK|\bMCC\b|SEALAND|SEA-LAND/;
 const nombre = (b: string) => b.toUpperCase().replace(/[^A-Z]/g, "");
-const HBL = /^[A-Z]{2,5}\d{6,14}$/;
+const HBL = /^[A-Z]{2,7}\d{6,14}[A-Z]?$/;
 // Nombre del buque (solo letras) y viaje (con algún número): "TS NANSHA 2609E",
 // "MSC ANTONIA/QM639A", "WAN HAI A12 V.E012" no (el nombre trae número).
 const BUQUE = /^([A-Z][A-Z .'-]*[A-Z])\s*(?:\/\s*|\s+)(?:V\.?\s*)?([A-Z0-9-]*\d[A-Z0-9-]*)$/;
@@ -210,9 +213,14 @@ export function cambiosDesdeCorreo(
         det.push(`ETD ${validas[0]} (correo: "${etdTxt}")`);
       }
     }
-    const mbl = texto(d.mbl).toUpperCase();
+    const mbl = limpiarBl(d.mbl);
+    // Ramón (16 dic 2026): un MBL sin prefijo de naviera vale si la naviera ya rastreó ese mismo número con éxito.
+    const rastreado = !!mbl && !!nav?.referencia && nav.referencia.toUpperCase().replace(/[^A-Z0-9]/g, "") === mbl.replace(/[^A-Z0-9]/g, "");
     if (mbl && vacio(op.mbl)) {
-      if (!MBL.test(mbl)) no("MBL", mbl, "No es un BL de naviera (trae varios, texto o es de consolidadora).");
+      if (rastreado && !usados.mbl.has(mbl) && !inestable(d, "mbl")) {
+        origen.no_control = mbl;
+        det.push(`MBL ${mbl} (confirmado por el rastreo de ${nav?.naviera})`);
+      } else if (!MBL.test(mbl)) no("MBL", mbl, "No es un BL de naviera (trae varios, texto o es de consolidadora).");
       else if (/^\d+$/.test(mbl) && !MAERSK.test(`${nav?.naviera ?? ""} ${nav?.buque ?? ""} ${texto(d.buque)} ${op.buque ?? ""}`.toUpperCase())) {
         no("MBL", mbl, "Número sin prefijo de naviera y el buque no es de Maersk: no se puede confirmar.");
       } else if (usados.mbl.has(mbl)) no("MBL", mbl, "Ese MBL ya está en otro booking de Cargolink.");
@@ -222,7 +230,7 @@ export function cambiosDesdeCorreo(
         det.push(`MBL ${mbl}`);
       }
     }
-    const hbl = texto(d.hbl).toUpperCase();
+    const hbl = limpiarBl(d.hbl);
     if (hbl && vacio(op.hbl)) {
       if (!HBL.test(hbl)) no("HBL", hbl, "No tiene formato de un solo HBL (o trae varios / texto).");
       else if (hbl === mbl) no("HBL", hbl, "Es igual al MBL.");
