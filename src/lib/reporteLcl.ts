@@ -54,7 +54,7 @@ const titulo = (s: string) =>
 export const nombreColoader = (s: string) => NOMBRES[s] ?? (s.startsWith("(") ? s : titulo(s));
 
 const ORIGENES: [RegExp, string, string][] = [
-  [/NINGBO \/ QINGDAO|NINGBO-SHANHAI/, "Varios puertos de China", "China"],
+  [/NINGBO \/ QINGDAO|NINGBO-SHAN/, "Varios puertos de China", "China"],
   [/SH[A-Z]?A?N?GHAI/, "Shanghái", "China"],
   [/NINGBO/, "Ningbo", "China"],
   [/YANTIAN|SHEKOU|SHENZHEN/, "Shenzhen / Yantian", "China"],
@@ -77,7 +77,7 @@ const ORIGENES: [RegExp, string, string][] = [
   [/KOBE/, "Kobe", "Japón"],
   [/OSAKA/, "Osaka", "Japón"],
   [/TOKYO|YOKOHAMA/, "Tokio / Yokohama", "Japón"],
-  [/HO CHI MINH|HAIPHONG/, "Vietnam", "Vietnam"],
+  [/HO ?CHI ?MINH?|HAI ?PHONG/, "Vietnam", "Vietnam"],
   [/SINGAPORE|SINGAPUR/, "Singapur", "Singapur"],
   [/JAKARTA/, "Yakarta", "Indonesia"],
   [/NHAVA SHEVA|MUNDRA|CHENNAI/, "India", "India"],
@@ -93,7 +93,7 @@ const ORIGENES: [RegExp, string, string][] = [
   [/BARCELONA/, "Barcelona", "España"],
   [/VALENCIA/, "Valencia", "España"],
   [/ROTTERDAM/, "Róterdam", "Países Bajos"],
-  [/ANTWERP|AMBERES/, "Amberes", "Bélgica"],
+  [/ANTWER|AMBERES/, "Amberes", "Bélgica"],
   [/ESTAMBUL|AMBARLI|ISTANBUL/, "Estambul", "Turquía"],
   [/GDANSK/, "Gdansk", "Polonia"],
   [/LEIXOES/, "Leixões", "Portugal"],
@@ -105,21 +105,147 @@ const ORIGENES: [RegExp, string, string][] = [
   [/BUDAPEST/, "Budapest", "Hungría"],
   [/LONG BEACH|LOS ANGELES/, "Long Beach", "Estados Unidos"],
   [/HOUSTON/, "Houston", "Estados Unidos"],
-  [/MANZANILLO|VERACRUZ/, "Puerto de México (captura a revisar)", "México"],
+  [/MANZANILLO|VERACRU[ZX]/, "Puerto de México (captura a revisar)", "México"],
+  // Agregados con el reporte de TEU FCL (17 dic 2026).
+  [/WU ?HAN/, "Wuhan", "China"],
+  [/NANJING/, "Nanjing", "China"],
+  [/NANSHA|HUANGPU|BAIYUN/, "Guangzhou", "China"],
+  [/ZHAPU|JIAXING/, "Zhapu", "China"],
+  [/LIANYUNGANG/, "Lianyungang", "China"],
+  [/NANCHANG/, "Nanchang", "China"],
+  [/ZHUHAI/, "Zhuhai", "China"],
+  [/GAOMING|SANSHUI|SHUNDE|BEIJIAO/, "Foshan", "China"],
+  [/YANTAI/, "Yantai", "China"],
+  [/QINZHOU/, "Qinzhou", "China"],
+  [/JIUJIANG/, "Jiujiang", "China"],
+  [/NANTONG/, "Nantong", "China"],
+  [/SHANTOU/, "Shantou", "China"],
+  [/CHONGQING/, "Chongqing", "China"],
+  [/CHANG ?SHA|YUEYANG/, "Changsha", "China"],
+  [/ZHAOQING/, "Zhaoqing", "China"],
+  [/ZHANJIANG/, "Zhanjiang", "China"],
+  [/ANQING/, "Anqing", "China"],
+  [/CHANGZHOU|SUZHOU|ZHANGJIAGANG/, "Jiangsu (Changzhou / Suzhou)", "China"],
+  [/TAOYUAN/, "Taoyuan", "Taiwán"],
+  [/LAEM CHABANG|LATKRABANG|BANGKOK/, "Tailandia", "Tailandia"],
+  [/PORT K[EL]+ANG|PENANG|PASIR GUDANG/, "Malasia", "Malasia"],
+  [/SURABAYA|BELAWAN/, "Indonesia", "Indonesia"],
+  [/MANILA/, "Manila", "Filipinas"],
+  [/SIHANOUKVILLE/, "Sihanoukville", "Camboya"],
+  [/COLOMBO/, "Colombo", "Sri Lanka"],
+  [/KARACHI|QASIM/, "Karachi", "Pakistán"],
+  [/COCHIN|KOLKATA|TUTICORIN|KRISHNAPATNAM|LUDHIANA|NAVA SHEVA|^INDIA/, "India", "India"],
+  [/SOHAR/, "Sohar", "Omán"],
+  [/BEIRUT/, "Beirut", "Líbano"],
+  [/DAMIETTA|ALEJANDR|ALEXANDRIA|PORT SAID/, "Egipto", "Egipto"],
+  [/IZMIR|IZMIT|MERSIN|GEMLIK|TEKIRDAG|ALIAGA|ALANYA/, "Turquía", "Turquía"],
+  [/THESSALONIKI|PIRAEUS/, "Grecia", "Grecia"],
+  [/RADES/, "Radès", "Túnez"],
+  [/NAPOLES|NÁPOLES|NAPLES|VENICE|BARI|CIVITAVECCHIA|VERONA|MASSA CARRARA|^ITALIA/, "Italia (otros)", "Italia"],
+  [/ALGECIRAS|ALCEGIRAS|VIGO|BILBAO|ALICANTE|NOVELDA/, "España (otros)", "España"],
+  [/LISBOA|^PORTUGAL/, "Lisboa", "Portugal"],
+  [/BREMEN/, "Bremen", "Alemania"],
+  [/AMSTERDAM|NETHERLANDS/, "Róterdam", "Países Bajos"],
+  [/FOS SUR MER/, "Marsella", "Francia"],
+  [/GRANGEMOUTH/, "Reino Unido", "Reino Unido"],
+  [/KLAIPEDA/, "Klaipeda", "Lituania"],
+  [/RIGA/, "Riga", "Letonia"],
+  [/GDYNIA/, "Gdynia", "Polonia"],
+  [/KOTKA|RAUMA|HELSINKI/, "Finlandia", "Finlandia"],
+  [/GOTEMBURGO|GOTHENBURG/, "Gotemburgo", "Suecia"],
+  [/SAINT PETERSBURG/, "San Petersburgo", "Rusia"],
+  [/DURBAN|CAPE TOWN/, "Sudáfrica", "Sudáfrica"],
+  [/BUENAVENTURA/, "Buenaventura", "Colombia"],
+  [/VI[CT]+ORIA|RIO DE JANEIRO|RIO GRANDE|NAVEGANTES|ITAPOA|VILA DO CONDE|SALVADOR/, "Brasil (otros)", "Brasil"],
+  [/BUENOS AIRES|MENDOZA/, "Buenos Aires", "Argentina"],
+  [/MONTEVIDEO/, "Montevideo", "Uruguay"],
+  [/VALPARAISO|ANTOFAGASTA|SANTIAGO/, "Chile (otros)", "Chile"],
+  [/PAITA|LIMA/, "Perú (otros)", "Perú"],
+  [/GUAYAQUIL/, "Guayaquil", "Ecuador"],
+  [/RODMAN|BALBOA/, "Panamá", "Panamá"],
+  [/CALDERA/, "Caldera", "Costa Rica"],
+  [/OAKLAND|CHARLESTON|SAVANNAH|PHILADE/, "Estados Unidos (otros)", "Estados Unidos"],
+  [/SYDNEY|BRISBANE/, "Australia", "Australia"],
+  [/AUCKLAND/, "Auckland", "Nueva Zelanda"],
+  [/GUAN?G?DONG?|FUJIAN|CHANGSHU|BIN ZHOU|SHANDONG|NASHAN/, "China (otros)", "China"],
+  [/NAGOYA/, "Nagoya", "Japón"],
+  [/BANGALORE/, "India", "India"],
+  [/CHITTAGONG|CHATTOGRAM/, "Chittagong", "Bangladés"],
+  [/ABU DHABI|JEBEL ALI|DUBAI/, "Emiratos Árabes", "Emiratos Árabes Unidos"],
+  [/ASHDOD|HAIFA/, "Israel", "Israel"],
+  [/TUNEZ/, "Radès", "Túnez"],
+  [/CANOAS/, "Brasil (otros)", "Brasil"],
+  [/OPORTO/, "Leixões", "Portugal"],
+  [/EVERGLADES|MIAMI/, "Estados Unidos (otros)", "Estados Unidos"],
+  [/PONTE MOTTA/, "Italia (otros)", "Italia"],
 ];
-const ASIA = new Set(["China", "Taiwán", "Corea del Sur", "Japón", "Vietnam", "Singapur", "Indonesia", "India"]);
-const SUD = new Set(["Brasil", "Chile", "Perú", "Colombia"]);
+
+// Nombres bien escritos para reconocer capturas con una o dos letras cambiadas (Shangai, Quingdao, Nigbo…).
+const PARECIDOS: [string, number][] = [
+  ["SHANGHAI", 1], ["NINGBO", 2], ["QINGDAO", 9], ["SHENZHEN", 3], ["YANTIAN", 3], ["SHEKOU", 3], ["XIAMEN", 10], ["TIANJIN", 11], ["XINGANG", 11],
+  ["GUANGZHOU", 4], ["WUHAN", -1], ["KAOHSIUNG", 17], ["KEELUNG", 16], ["BUSAN", 19], ["ROTTERDAM", 36], ["CARTAGENA", 30], ["ALGECIRAS", -2], ["VALENCIA", 35],
+];
+
+function distancia(a: string, b: string): number {
+  // Damerau–Levenshtein (con transposición de letras vecinas).
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) {
+      const c = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  return d[a.length][b.length];
+}
+
+/** Corrige la palabra mal escrita más parecida a un puerto conocido (≤1 letra en nombres cortos, ≤2 en largos). */
+function corregir(t: string): string {
+  return t.replace(/[A-Z]{5,}/g, (w) => {
+    let mejor = w;
+    let dm = Infinity;
+    for (const [n] of PARECIDOS) {
+      const dd = distancia(w, n);
+      const tope = n.length >= 7 ? 2 : 1;
+      if (dd <= tope && dd < dm) {
+        mejor = n;
+        dm = dd;
+      }
+    }
+    return mejor;
+  });
+}
+const ASIA = new Set(["China", "Taiwán", "Corea del Sur", "Japón", "Vietnam", "Singapur", "Indonesia", "India", "Tailandia", "Malasia", "Filipinas", "Camboya", "Sri Lanka", "Pakistán", "Bangladés"]);
+const SUD = new Set(["Brasil", "Chile", "Perú", "Colombia", "Argentina", "Uruguay", "Ecuador"]);
 const NOR = new Set(["Estados Unidos", "México"]);
+const CENTRO = new Set(["Panamá", "Costa Rica"]);
+const MEDIO = new Set(["Omán", "Líbano", "Egipto", "Israel", "Emiratos Árabes Unidos", "Túnez", "Sudáfrica"]);
+const OCEANIA = new Set(["Australia", "Nueva Zelanda"]);
 
 export function origen(s: string | null): [string, string, string] {
-  const t = (s ?? "").toUpperCase();
+  const t = corregir((s ?? "").toUpperCase());
   for (const [re, ciudad, pais] of ORIGENES) {
     if (re.test(t)) {
-      const region = ASIA.has(pais) ? "Asia" : SUD.has(pais) ? "Sudamérica" : NOR.has(pais) ? "Norteamérica" : "Europa";
+      const region = ASIA.has(pais)
+        ? "Asia"
+        : SUD.has(pais)
+          ? "Sudamérica"
+          : NOR.has(pais)
+            ? "Norteamérica"
+            : CENTRO.has(pais)
+              ? "Centroamérica"
+              : MEDIO.has(pais)
+                ? "Medio Oriente y África"
+                : OCEANIA.has(pais)
+                  ? "Oceanía"
+                  : "Europa";
       return [ciudad, pais, region];
     }
   }
-  return [t ? titulo(t) : "Sin origen", "Otro", "Otro"];
+  // Sin regla: no se agrupa en "Otro" (Ramón, 17 dic 2026); se muestra el puerto para identificarlo.
+  if (!t.trim()) return ["Sin origen capturado", "Sin origen capturado", "Sin origen capturado"];
+  const p = titulo(t.replace(/[\s,-]+$/, ""));
+  return [p, `Por identificar (${p})`, "Por identificar"];
 }
 
 export function destino(s: string | null): string {
