@@ -166,6 +166,8 @@ export function armarResumen(d: DatosResumen): ResumenArmado {
   if (atd) agregar({ fecha: atd, texto: "Zarpó (ATD)", fuente: "Cargolink", clave: true }, `atd|${atd}`);
   const ata = iso(op.ata);
   if (ata && ata <= hoyIso) agregar({ fecha: ata, texto: "Arribó a destino (ATA)", fuente: "Cargolink", clave: true }, `ata|${ata}`);
+  const vacio = iso(op.regreso_vacio);
+  if (!lcl && vacio) agregar({ fecha: vacio, texto: "Regreso del contenedor vacío", fuente: "Cargolink", clave: true }, `vacio|${vacio}`);
   const evento = txt(naviera?.ultimo_evento);
   const fEvento = iso(naviera?.ultimo_evento_fecha);
   if (evento && fEvento && fEvento <= hoyIso) {
@@ -228,6 +230,7 @@ export function armarResumen(d: DatosResumen): ResumenArmado {
       hoy.push(`Arribó el ${fechaCorta(ata)} y no hay días libres capturados: confirmarlos con la naviera o el agente.`);
     }
   }
+  if (!lcl && ata && ata <= hoyIso && !vacio) hoy.push("Falta el regreso de vacío (contenedor sin devolver o sin capturar).");
   if (!txt(op.mbl)) hoy.push("Falta el MBL en Cargolink.");
   if (!lcl && !txt(op.contenedores)) hoy.push(contenedor ? `Falta el contenedor en Cargolink (el correo dice ${contenedor}).` : "Falta el contenedor en Cargolink.");
   const sig = txt(track?.siguiente_hito);

@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ESTATUS_TRACK, estatusBooking, periodoAtd } from "@/lib/track";
 import { SISTEMA, guardarEtapaCon, guardarTransbordosCon, type ResultadoEtapa } from "@/lib/escrituraCargolink";
-import { detalleNaviera, zarpeSegunNaviera } from "@/lib/detalleNaviera";
+import { detalleNaviera, regresoVacioSegunNaviera, zarpeSegunNaviera } from "@/lib/detalleNaviera";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -62,6 +62,7 @@ const FUENTE: Record<string, string> = {
   eta_finalizar: "ya arribó o la naviera confirma la misma ETA",
   dias: "días libres del booking (regla de Track)",
   atd_naviera: "rastreo de la naviera (zarpe)",
+  vacio_naviera: "rastreo de la naviera (regreso de vacío)",
 };
 
 // ATD de la naviera (Ramón, 17 dic 2026): con el ATD vacío en Cargolink se guarda el zarpe que
@@ -102,12 +103,55 @@ async function atdsDeNaviera(supabase: ReturnType<typeof createAdminClient>, est
   return props;
 }
 
+// Regreso de vacío de la naviera (Ramón, 17 dic 2026): FCL arribados sin regreso de vacío en
+// Cargolink cuya naviera ya reporta la devolución del contenedor (regresoVacioSegunNaviera).
+async function vaciosDeNaviera(supabase: ReturnType<typeof createAdminClient>, estatus: string[] | null, hoy: string): Promise<Propuesta[]> {
+  type Op = { id_booking: number; no_booking: string; ata: string; mov: string | null };
+  const ops: Op[] = [];
+  for (let desde = 0; ; desde += 1000) {
+    let q = supabase
+      .from("operaciones_maritima")
+      .select("id_booking, no_booking, ata, mov:datos->>his_mov_entrega_vacio")
+      .like("no_booking", "%FCL%")
+      .is("regreso_vacio", null)
+      .not("ata", "is", null)
+      .lte("ata", hoy)
+      .gte("ata", new Date(Date.parse(hoy) - 120 * 86400000).toISOString().slice(0, 10));
+    if (estatus) q = q.in("status_booking", estatus);
+    const { data } = await q.range(desde, desde + 999);
+    ops.push(...((data ?? []) as Op[]).filter((o) => !["FINALIZADO", "NO_APLICA"].includes(o.mov ?? "")));
+    if (!data || data.length < 1000) break;
+  }
+  const props: Propuesta[] = [];
+  for (let i = 0; i < ops.length; i += 100) {
+    const lote = new Map(ops.slice(i, i + 100).map((o) => [o.id_booking, o]));
+    const { data: t } = await supabase
+      .from("tracking_naviera")
+      .select("id_booking, naviera, respuesta, consultado_at")
+      .eq("ok", true)
+      .in("id_booking", [...lote.keys()])
+      .order("consultado_at", { ascending: false });
+    const vistos = new Set<number>();
+    for (const x of (t ?? []) as { id_booking: number; naviera: string; respuesta: unknown }[]) {
+      if (vistos.has(x.id_booking)) continue;
+      vistos.add(x.id_booking);
+      const o = lote.get(x.id_booking)!;
+      const f = regresoVacioSegunNaviera(detalleNaviera(x.naviera, x.respuesta)?.eventos ?? [], o.ata);
+      if (f) props.push({ id_booking: o.id_booking, no_booking: o.no_booking, tipo: "vacio_naviera", valor: f, confianza: "alta" });
+    }
+  }
+  return props;
+}
+
 function aplicar(p: Propuesta): Promise<ResultadoEtapa> {
   const esc = { supabase: createAdminClient(), ...SISTEMA };
   // "Fuente: " para que la bitácora lo muestre en "Origen del cambio".
   const op = { fuente: `Fuente: ${FUENTE[p.tipo] ?? "propuesta automática de Track"}` };
   // Igual que "Revisar y confirmar" en la pantalla.
   // Solo si el ATD sigue vacío en Cargolink; nunca libera una etapa finalizada.
+  // Regreso de vacío (FCL): solo si está vacío en Cargolink; nunca libera ni finaliza.
+  if (p.tipo === "vacio_naviera")
+    return guardarEtapaCon(esc, p.id_booking, "vacio", "EDICION", { fecha_maniobra_entrega: p.valor }, { ...op, soloVacios: true });
   if (p.tipo === "atd_naviera") return guardarEtapaCon(esc, p.id_booking, "atd", "EDICION", { fecha_atd: p.valor }, { ...op, soloVacios: true });
   if (p.tipo === "eta_naviera_info") return guardarEtapaCon(esc, p.id_booking, "eta", "EDICION", { buque_eta: p.valor }, op);
   if (p.tipo === "ata_naviera_info") return guardarEtapaCon(esc, p.id_booking, "ata", "EDICION", { fecha_ata: p.valor }, op);
@@ -192,6 +236,7 @@ export async function GET(request: Request) {
   // El ATD va primero: la ETA y el arribo se revisan contra el zarpe.
   const estatus = estatusBooking(undefined, ESTATUS_TRACK).codigos;
   lista.unshift(...(await atdsDeNaviera(supabase, estatus, hoy)));
+  lista.push(...(await vaciosDeNaviera(supabase, estatus, hoy)));
   if (probar) return Response.json({ ok: true, probar: true, total: lista.length, lista: lista.map((p) => ({ no_booking: p.no_booking, tipo: p.tipo, valor: p.valor })) });
 
   let aplicadas = 0;

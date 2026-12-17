@@ -155,6 +155,24 @@ export function zarpeSegunNaviera(eventos: EventoNaviera[]): string | null {
   return carga ?? salida;
 }
 
+// Regreso de vacío en destino (FCL, Ramón 17 dic 2026): devolución del contenedor vacío que
+// reporta la naviera. Solo eventos reales, después del arribo y dentro de 90 días (un contenedor
+// reutilizado trae eventos de otros viajes); no cuentan la entrega del vacío al shipper en origen.
+const VACIO_DEVUELTO = /(?:i\/b\s*)?empty\s+(?:container\s+)?returned|empty\s+(?:container\s+)?return\b|empty\s+received|gate[\s-]*in\s+empty|returned\s+empty|devoluci[oó]n\s+de(?:l)?\s+vac[ií]o|vac[ií]o\s+devuelto/i;
+const VACIO_NO = /release|to\s+shipper|dispatch|gate[\s-]*out|o\/b|discharged|transit|available|pick/i;
+export function regresoVacioSegunNaviera(eventos: EventoNaviera[], ata: string | null | undefined): string | null {
+  const desde = ata?.slice(0, 10);
+  if (!desde) return null;
+  const hasta = new Date(Date.parse(desde) + 90 * 86400000).toISOString().slice(0, 10);
+  return (
+    eventos
+      .filter((e) => e.real && e.fecha && e.fecha >= desde && e.fecha <= hasta && e.fecha <= hoy())
+      .filter((e) => VACIO_DEVUELTO.test(e.evento) && !VACIO_NO.test(e.evento))
+      .map((e) => e.fecha as string)
+      .sort()[0] ?? null
+  );
+}
+
 // Lo que el detalle usa de tracking_naviera (solo si la naviera respondió).
 export type ResumenNaviera = {
   naviera: string;
