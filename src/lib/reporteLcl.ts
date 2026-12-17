@@ -111,7 +111,7 @@ const ASIA = new Set(["China", "Taiwán", "Corea del Sur", "Japón", "Vietnam", 
 const SUD = new Set(["Brasil", "Chile", "Perú", "Colombia"]);
 const NOR = new Set(["Estados Unidos", "México"]);
 
-function origen(s: string | null): [string, string, string] {
+export function origen(s: string | null): [string, string, string] {
   const t = (s ?? "").toUpperCase();
   for (const [re, ciudad, pais] of ORIGENES) {
     if (re.test(t)) {
@@ -122,7 +122,7 @@ function origen(s: string | null): [string, string, string] {
   return [t ? titulo(t) : "Sin origen", "Otro", "Otro"];
 }
 
-function destino(s: string | null): string {
+export function destino(s: string | null): string {
   const t = (s ?? "").toUpperCase();
   const reglas: [RegExp, string][] = [
     [/MA?N?Z?A?N?A?I?LLO|MANZNAILLO|MAZANILLO/, "Manzanillo"],
