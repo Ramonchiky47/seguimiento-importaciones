@@ -3,7 +3,7 @@
 // Datos: rpc reporte_operativos (track_embarques, track_hitos, bitácoras de Cargolink).
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { accesoCompletoTrack } from "@/lib/accesoTrack";
+import { accesoReporteDirectivo } from "@/lib/accesoTrack";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BotonImprimir } from "../reporte-pricing/teu/BotonImprimir";
 
@@ -172,7 +172,7 @@ export default async function ReporteOperativosPage({
 }: {
   searchParams: Promise<{ desde?: string; hasta?: string; operativo?: string; cliente?: string; servicio?: string }>;
 }) {
-  if (!(await accesoCompletoTrack())) redirect("/track/mi-dia");
+  if (!(await accesoReporteDirectivo())) redirect("/track/mi-dia");
   const sp = await searchParams;
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
   const hace30 = new Date(Date.parse(hoy) - 30 * 86400000).toISOString().slice(0, 10);

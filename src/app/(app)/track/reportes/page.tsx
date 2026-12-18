@@ -1,12 +1,12 @@
 import { ReportesFormularios } from "@/components/ReportesFormularios";
-import { accesoCompletoTrack } from "@/lib/accesoTrack";
+import { accesoReporteDirectivo } from "@/lib/accesoTrack";
 
 export const dynamic = "force-dynamic";
 
 // Track › Reportes (18 dic 2026): los mismos reportes de LCL y TEU que están en Reportes (Pricing),
 // más el Reporte directivo de operaciones (solo Ramón y administradores).
 export default async function TrackReportesPage() {
-  const completo = await accesoCompletoTrack();
+  const completo = await accesoReporteDirectivo();
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
   const hace30 = new Date(Date.parse(hoy) - 30 * 86400000).toISOString().slice(0, 10);
   const campo = "rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";
