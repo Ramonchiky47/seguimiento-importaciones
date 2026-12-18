@@ -37,6 +37,7 @@ type Op = {
   mov_cargolink: number;
 };
 type Datos = {
+  opciones: { operativos: string[]; clientes: string[] };
   resumen: Record<string, number>;
   automatizacion: { etapa: string; total: number; sistema: number; app: number; cargolink: number }[];
   criticos: { ej: string; no_booking: string; cliente: string | null; hito: string; dias: number }[];
@@ -92,7 +93,16 @@ function Seccion({ titulo, children, nota }: { titulo: string; children: React.R
   );
 }
 
-export default async function ReporteOperativosPage({ searchParams }: { searchParams: Promise<{ desde?: string; hasta?: string }> }) {
+const SERVICIOS = [
+  { valor: "FCLI", label: "FCL (contenedor completo)" },
+  { valor: "LCLI", label: "LCL (consolidado)" },
+];
+
+export default async function ReporteOperativosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ desde?: string; hasta?: string; operativo?: string; cliente?: string; servicio?: string }>;
+}) {
   if (!(await accesoCompletoTrack())) redirect("/track/mi-dia");
   const sp = await searchParams;
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
@@ -102,12 +112,26 @@ export default async function ReporteOperativosPage({ searchParams }: { searchPa
   if (desde > hasta) [desde, hasta] = [hasta, desde];
 
   const supabase = createAdminClient();
-  const { data, error } = await supabase.rpc("reporte_operativos", { p_desde: desde, p_hasta: hasta });
+  const operativo = sp.operativo?.trim().toUpperCase() || null;
+  const cliente = sp.cliente?.trim() || null;
+  const servicio = SERVICIOS.some((x) => x.valor === sp.servicio) ? (sp.servicio as string) : null;
+  const { data, error } = await supabase.rpc("reporte_operativos", {
+    p_desde: desde,
+    p_hasta: hasta,
+    p_ejecutivo: operativo,
+    p_cliente: cliente,
+    p_servicio: servicio,
+  });
   if (error || !data) {
     return <p className="p-8 text-sm text-red-700">No se pudo generar el reporte: {error?.message}</p>;
   }
   const d = data as Datos;
   const r = d.resumen;
+  const filtros = [
+    operativo && `Operativo: ${titulo(operativo)}`,
+    cliente && `Cliente: ${titulo(cliente)}`,
+    servicio && `Servicio: ${SERVICIOS.find((x) => x.valor === servicio)!.label}`,
+  ].filter(Boolean) as string[];
   const ops = d.operativos.filter((o) => o.vigentes > 0 || o.periodo_fcl + o.periodo_lcl > 0);
   const movTot = d.automatizacion.reduce((s, a) => s + a.total, 0);
   const movSis = d.automatizacion.reduce((s, a) => s + a.sistema, 0);
@@ -165,9 +189,51 @@ export default async function ReporteOperativosPage({ searchParams }: { searchPa
             Fecha fin
             <input type="date" name="hasta" defaultValue={hasta} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
           </label>
+          <label className="flex flex-col gap-1 font-medium text-slate-600">
+            Operativo
+            <select name="operativo" defaultValue={operativo ?? ""} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800">
+              <option value="">Todos</option>
+              {d.opciones.operativos.map((o) => (
+                <option key={o} value={o}>
+                  {titulo(o)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 font-medium text-slate-600">
+            Servicio
+            <select name="servicio" defaultValue={servicio ?? ""} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800">
+              <option value="">Todos</option>
+              {SERVICIOS.map((x) => (
+                <option key={x.valor} value={x.valor}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-w-64 flex-col gap-1 font-medium text-slate-600">
+            Cliente
+            <input
+              name="cliente"
+              list="clientes-reporte"
+              defaultValue={cliente ?? ""}
+              placeholder="Todos · escribe para buscar"
+              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800"
+            />
+            <datalist id="clientes-reporte">
+              {d.opciones.clientes.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </label>
           <button type="submit" className="rounded-md bg-[#16232f] px-4 py-2 text-sm font-semibold text-white hover:bg-[#22344a]">
             Actualizar
           </button>
+          {filtros.length > 0 && (
+            <Link href={`/reporte-operativos?desde=${desde}&hasta=${hasta}`} className="py-2 text-sm font-semibold text-blue-700 hover:underline">
+              Quitar filtros
+            </Link>
+          )}
           <span className="ml-auto">
             <BotonImprimir />
           </span>
@@ -179,6 +245,7 @@ export default async function ReporteOperativosPage({ searchParams }: { searchPa
           <p className="text-sm text-slate-500">
             Cartera y pendientes al {fechaLarga(hoy)} · servicios y movimientos del {fechaLarga(desde)} al {fechaLarga(hasta)}
           </p>
+          {filtros.length > 0 && <p className="mt-1 text-sm font-semibold text-[#c2703d]">{filtros.join(" · ")}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
