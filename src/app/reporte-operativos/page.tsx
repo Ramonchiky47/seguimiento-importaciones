@@ -46,6 +46,40 @@ type Puntualidad = {
   por_hito: { hito: string; tarde: number; vencido: number }[];
 };
 type Atraso = { ej: string; no_booking: string; cliente: string | null; hito: string; fecha_plan: string; dias: number; regla: string | null; eta: string | null; ata: string | null };
+type Estatus = {
+  ej: string;
+  vigentes: number;
+  en_tiempo: number;
+  pronto: number;
+  hoy: number;
+  atrasado: number;
+  falta_dato: number;
+  demora: number;
+  dias_demora: number;
+  vencen_7: number;
+  sin_dias: number;
+  max_atraso: number;
+  ultima_captura: string | null;
+  por_dia: { dia: string; n: number; b: number }[];
+};
+type Cartera = {
+  ej: string;
+  no_booking: string;
+  cliente: string | null;
+  etapa: string | null;
+  semaforo: string | null;
+  etd: string | null;
+  eta: string | null;
+  ata: string | null;
+  ultimo_libre: string | null;
+  dias_demora: number | null;
+  sin_dias: boolean | null;
+  siguiente: string | null;
+  siguiente_fecha: string | null;
+  atraso: number | null;
+  pendientes: number | null;
+};
+type DatosEstatus = { dias: string[]; estatus: Estatus[]; cartera: Cartera[] };
 type Datos = {
   puntualidad: Puntualidad[];
   atrasos: Atraso[];
@@ -64,6 +98,29 @@ const fechaLarga = (s: string) => {
   const [y, m, d] = s.split("-").map(Number);
   return `${d} ${MESES[m - 1]} ${y}`;
 };
+const corta = (s: string | null | undefined) => {
+  if (!s) return "—";
+  const [, m, d] = s.split("-").map(Number);
+  return `${d} ${MESES[m - 1]}`;
+};
+const DIAS_SEM = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const diaSem = (s: string) => DIAS_SEM[new Date(`${s}T12:00:00`).getDay()];
+const SEMAFORO: Record<string, { color: string; label: string }> = {
+  atrasado: { color: "bg-red-500", label: "Atrasado" },
+  hoy: { color: "bg-orange-400", label: "Vence hoy" },
+  falta_dato: { color: "bg-slate-400", label: "Falta dato" },
+  pronto: { color: "bg-amber-300", label: "Vence pronto" },
+  en_tiempo: { color: "bg-emerald-500", label: "Al día" },
+};
+// Estatus general: proporción de embarques atrasados y embarques en demora.
+function estatusGeneral(e: Estatus): { label: string; clase: string; motivo: string } {
+  const pa = pct(e.atrasado, e.vigentes);
+  if (pa >= 50 || e.demora >= 15)
+    return { label: "Crítico", clase: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200", motivo: `${pa}% de su cartera atrasada${e.demora ? ` · ${e.demora} en demora` : ""}` };
+  if (pa >= 30 || e.demora >= 5)
+    return { label: "Atención", clase: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200", motivo: `${pa}% atrasada${e.demora ? ` · ${e.demora} en demora` : ""}` };
+  return { label: "Al día", clase: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200", motivo: `${pa}% atrasada` };
+}
 const titulo = (s: string | null | undefined) =>
   (s ?? "—")
     .toLowerCase()
@@ -127,17 +184,25 @@ export default async function ReporteOperativosPage({
   const operativo = sp.operativo?.trim().toUpperCase() || null;
   const cliente = sp.cliente?.trim() || null;
   const servicio = SERVICIOS.some((x) => x.valor === sp.servicio) ? (sp.servicio as string) : null;
-  const { data, error } = await supabase.rpc("reporte_operativos", {
-    p_desde: desde,
-    p_hasta: hasta,
-    p_ejecutivo: operativo,
-    p_cliente: cliente,
-    p_servicio: servicio,
-  });
-  if (error || !data) {
-    return <p className="p-8 text-sm text-red-700">No se pudo generar el reporte: {error?.message}</p>;
+  const [{ data, error }, { data: dataEst, error: errorEst }] = await Promise.all([
+    supabase.rpc("reporte_operativos", {
+      p_desde: desde,
+      p_hasta: hasta,
+      p_ejecutivo: operativo,
+      p_cliente: cliente,
+      p_servicio: servicio,
+    }),
+    supabase.rpc("reporte_operativos_estatus", { p_ejecutivo: operativo, p_cliente: cliente, p_servicio: servicio }),
+  ]);
+  if (error || !data || errorEst || !dataEst) {
+    return <p className="p-8 text-sm text-red-700">No se pudo generar el reporte: {(error ?? errorEst)?.message}</p>;
   }
   const d = data as Datos;
+  const est = dataEst as DatosEstatus;
+  const estatus = est.estatus.filter((e) => e.vigentes > 0);
+  const maxDia = Math.max(1, ...estatus.flatMap((e) => e.por_dia.map((p) => p.n)));
+  const ayer = est.dias[est.dias.length - 1];
+  const diasSinCaptura = (e: Estatus) => (e.ultima_captura ? est.dias.filter((x) => x > e.ultima_captura!).length : est.dias.length);
   const r = d.resumen;
   const filtros = [
     operativo && `Operativo: ${titulo(operativo)}`,
@@ -185,6 +250,14 @@ export default async function ReporteOperativosPage({
     lectura.unshift(
       `Puntualidad del periodo: ${titulo(mejorPunt.ej)} cumple ${aTiempo(mejorPunt)}% de sus tareas a tiempo; ${titulo(peorPunt.ej)} solo ${aTiempo(peorPunt)}% (${n0(peorPunt.vencido)} siguen vencidas y las que cierra tarde llevan ${peorPunt.prom_tarde} días de retraso en promedio).`,
     );
+  const criticosOp = estatus.filter((e) => e.ej !== "SIN EJECUTIVO" && estatusGeneral(e).label === "Crítico");
+  if (criticosOp.length)
+    lectura.unshift(
+      `En estatus crítico: ${criticosOp.map((e) => `${titulo(e.ej)} (${pct(e.atrasado, e.vigentes)}% de ${n0(e.vigentes)} embarques atrasados, ${n0(e.demora)} en demora con ${n0(e.dias_demora)} días acumulados)`).join("; ")}.`,
+    );
+  const sinCaptura = estatus.filter((e) => e.ej !== "SIN EJECUTIVO" && diasSinCaptura(e) >= 2);
+  if (sinCaptura.length)
+    lectura.push(`Sin mover etapas en Cargolink en los últimos días hábiles: ${sinCaptura.map((e) => `${titulo(e.ej)} (${diasSinCaptura(e)} días)`).join(", ")}.`);
   if (r.sin_ejecutivo) lectura.push(`${n0(r.sin_ejecutivo)} embarques vigentes no tienen ejecutivo asignado en Cargolink.`);
 
   return (
@@ -278,6 +351,118 @@ export default async function ReporteOperativosPage({
           <Kpi label="Hecho por el sistema" valor={`${pct(movSis, movTot)}%`} nota={`${n0(movSis)} de ${n0(movTot)} movimientos de etapa`} tono="verde" />
           <Kpi label="Operativos" valor={n0(ops.length)} nota={`${n0(Math.round(promedio))} embarques en promedio c/u`} />
         </div>
+
+        <Seccion
+          titulo="Estatus por operativo"
+          nota="Cómo está hoy la cartera de cada operativo. Semáforo de cada embarque según su siguiente tarea: al día, vence pronto, vence hoy, atrasado o falta un dato. Estatus: Crítico con 50% o más de la cartera atrasada o 15+ embarques en demora; Atención con 30% o 5+ en demora."
+        >
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500 dark:bg-slate-800">
+                <tr>
+                  <th className="px-3 py-2">Operativo</th>
+                  <th className="px-2 py-2">Estatus</th>
+                  <th className="px-2 py-2 text-right">Cartera</th>
+                  <th className="px-2 py-2">Semáforo de su cartera</th>
+                  <th className="px-2 py-2 text-right">Atrasados</th>
+                  <th className="px-2 py-2 text-right">Atraso máx.</th>
+                  <th className="px-2 py-2 text-right">En demora</th>
+                  <th className="px-2 py-2 text-right">Días de demora acumulados</th>
+                  <th className="px-2 py-2 text-right">Días libres vencen en 7 días</th>
+                  <th className="px-2 py-2 text-right">Arribados sin días libres</th>
+                  <th className="px-3 py-2">Última captura</th>
+                </tr>
+              </thead>
+              <tbody>
+                {estatus.map((e) => {
+                  const g = estatusGeneral(e);
+                  const sc = diasSinCaptura(e);
+                  return (
+                    <tr key={e.ej} className="border-t border-slate-100 dark:border-slate-800">
+                      <td className="px-3 py-2 font-semibold">{titulo(e.ej)}</td>
+                      <td className="px-2 py-2">
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${g.clase}`} title={g.motivo}>
+                          {g.label}
+                        </span>
+                        <div className="mt-0.5 text-[10px] text-slate-500">{g.motivo}</div>
+                      </td>
+                      <td className="px-2 py-2 text-right tabular-nums">{n0(e.vigentes)}</td>
+                      <td className="min-w-44 px-2 py-2">
+                        <Barra
+                          total={e.vigentes}
+                          partes={(["en_tiempo", "pronto", "hoy", "falta_dato", "atrasado"] as const).map((k) => ({ n: e[k], color: SEMAFORO[k].color, label: SEMAFORO[k].label }))}
+                        />
+                        <div className="mt-0.5 text-[10px] text-slate-500">
+                          {pct(e.en_tiempo, e.vigentes)}% al día · {n0(e.pronto + e.hoy)} por vencer · {n0(e.falta_dato)} falta dato
+                        </div>
+                      </td>
+                      <td className={`px-2 py-2 text-right font-bold tabular-nums ${e.atrasado ? "text-red-700" : ""}`}>{n0(e.atrasado)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{e.max_atraso ? `${n0(e.max_atraso)} d` : "—"}</td>
+                      <td className={`px-2 py-2 text-right tabular-nums ${e.demora ? "font-bold text-red-700" : ""}`}>{n0(e.demora)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{n0(e.dias_demora)}</td>
+                      <td className={`px-2 py-2 text-right tabular-nums ${e.vencen_7 ? "font-bold text-amber-700" : ""}`}>{n0(e.vencen_7)}</td>
+                      <td className={`px-2 py-2 text-right tabular-nums ${e.sin_dias ? "text-amber-700" : ""}`}>{n0(e.sin_dias)}</td>
+                      <td className="px-3 py-2">
+                        {e.ultima_captura ? corta(e.ultima_captura) : "Sin capturas"}
+                        {sc >= 2 && <div className="text-[10px] font-semibold text-red-700">{sc} días hábiles sin capturar</div>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Seccion>
+
+        <Seccion
+          titulo="Actividad de captura · últimos 10 días hábiles"
+          nota={`Etapas que el operativo movió en Cargolink cada día (directo o desde Track); no cuenta lo que hizo el sistema. Entre paréntesis, cuántos embarques distintos tocó. Llega hasta el ${corta(ayer)}: Cargolink se concilia cada noche.`}
+        >
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500 dark:bg-slate-800">
+                <tr>
+                  <th className="px-3 py-2 text-left">Operativo</th>
+                  {est.dias.map((x) => (
+                    <th key={x} className="px-1 py-2 text-center font-medium normal-case">
+                      <div>{diaSem(x)}</div>
+                      <div className="text-slate-400">{corta(x)}</div>
+                    </th>
+                  ))}
+                  <th className="px-2 py-2 text-right">Total</th>
+                  <th className="px-2 py-2 text-right">Días sin captura</th>
+                </tr>
+              </thead>
+              <tbody>
+                {estatus
+                  .filter((e) => e.ej !== "SIN EJECUTIVO")
+                  .map((e) => {
+                    const tot = e.por_dia.reduce((a, p) => a + p.n, 0);
+                    const sin = e.por_dia.filter((p) => !p.n).length;
+                    return (
+                      <tr key={e.ej} className="border-t border-slate-100 dark:border-slate-800">
+                        <td className="px-3 py-1.5 font-semibold">{titulo(e.ej)}</td>
+                        {e.por_dia.map((p) => {
+                          const a = p.n / maxDia;
+                          const fondo = !p.n ? "bg-red-50 text-red-400 dark:bg-red-950/40" : a > 0.5 ? "bg-emerald-600 text-white" : a > 0.2 ? "bg-emerald-400 text-white" : "bg-emerald-100 text-emerald-900";
+                          return (
+                            <td key={p.dia} className="px-0.5 py-1">
+                              <div className={`rounded px-1 py-1 text-center tabular-nums ${fondo}`}>
+                                {p.n || "0"}
+                                {p.n > 0 && <span className="text-[9px] opacity-80"> ({p.b})</span>}
+                              </div>
+                            </td>
+                          );
+                        })}
+                        <td className="px-2 py-1.5 text-right font-bold tabular-nums">{n0(tot)}</td>
+                        <td className={`px-2 py-1.5 text-right tabular-nums ${sin >= 5 ? "font-bold text-red-700" : ""}`}>{sin}</td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+        </Seccion>
 
         <Seccion titulo="Lectura para Dirección">
           <ul className="list-disc space-y-1.5 rounded-xl border border-slate-200 bg-white p-5 pl-9 text-sm leading-relaxed dark:border-slate-800 dark:bg-slate-900">
@@ -566,6 +751,72 @@ export default async function ReporteOperativosPage({
             </ul>
           </Seccion>
         </div>
+
+        <Seccion
+          titulo="Cartera de cada operativo"
+          nota="Todos sus embarques vigentes, primero los atrasados. Abre un operativo para ver el detalle; para el PDF de uno solo, fíltralo arriba y saldrá abierto."
+        >
+          <div className="space-y-2">
+            {estatus.map((e) => {
+              const filas = est.cartera.filter((c) => c.ej === e.ej);
+              return (
+                <details key={e.ej} open={!!operativo} className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                  <summary className="cursor-pointer px-4 py-2.5 text-sm font-semibold">
+                    {titulo(e.ej)} · {n0(filas.length)} embarques ·{" "}
+                    <span className="text-red-700">{n0(e.atrasado)} atrasados</span> · <span className="text-red-700">{n0(e.demora)} en demora</span>
+                  </summary>
+                  <div className="overflow-x-auto border-t border-slate-100 dark:border-slate-800">
+                    <table className="w-full text-[11px]">
+                      <thead className="bg-slate-50 text-left uppercase tracking-wide text-slate-500 dark:bg-slate-800">
+                        <tr>
+                          <th className="px-3 py-1.5">Booking</th>
+                          <th className="px-2 py-1.5">Cliente</th>
+                          <th className="px-2 py-1.5">Etapa</th>
+                          <th className="px-2 py-1.5">Salida</th>
+                          <th className="px-2 py-1.5">ETA</th>
+                          <th className="px-2 py-1.5">Arribo (ATA)</th>
+                          <th className="px-2 py-1.5">Último día libre</th>
+                          <th className="px-2 py-1.5">Siguiente tarea</th>
+                          <th className="px-2 py-1.5">Para el</th>
+                          <th className="px-2 py-1.5 text-right">Atraso</th>
+                          <th className="px-2 py-1.5 text-right">Pend.</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filas.map((c) => {
+                          const s = SEMAFORO[c.semaforo ?? ""] ?? { color: "bg-slate-300", label: c.semaforo ?? "—" };
+                          return (
+                            <tr key={c.no_booking} className="border-t border-slate-100 dark:border-slate-800">
+                              <td className="whitespace-nowrap px-3 py-1">
+                                <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${s.color}`} title={s.label} />
+                                {c.no_booking}
+                              </td>
+                              <td className="max-w-48 truncate px-2 py-1">{titulo(c.cliente)}</td>
+                              <td className={`whitespace-nowrap px-2 py-1 ${c.etapa === "En demora" ? "font-bold text-red-700" : ""}`}>
+                                {c.etapa ?? "—"}
+                                {c.etapa === "En demora" && c.dias_demora ? ` (${c.dias_demora} d)` : ""}
+                              </td>
+                              <td className="whitespace-nowrap px-2 py-1">{corta(c.etd)}</td>
+                              <td className="whitespace-nowrap px-2 py-1">{corta(c.eta)}</td>
+                              <td className="whitespace-nowrap px-2 py-1">{corta(c.ata)}</td>
+                              <td className="whitespace-nowrap px-2 py-1">{c.ultimo_libre ? corta(c.ultimo_libre) : c.sin_dias && c.ata ? <span className="text-amber-700">Sin dato</span> : "—"}</td>
+                              <td className="px-2 py-1">{c.siguiente ?? "—"}</td>
+                              <td className="whitespace-nowrap px-2 py-1">{corta(c.siguiente_fecha)}</td>
+                              <td className={`px-2 py-1 text-right tabular-nums ${c.semaforo === "atrasado" ? "font-bold text-red-700" : ""}`}>
+                                {c.semaforo === "atrasado" && c.atraso ? `${c.atraso} d` : "—"}
+                              </td>
+                              <td className="px-2 py-1 text-right tabular-nums">{c.pendientes ?? 0}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </Seccion>
 
         <Seccion titulo="Propuesta para Dirección">
           <ol className="list-decimal space-y-2 rounded-xl border border-slate-200 bg-white p-5 pl-9 text-sm leading-relaxed dark:border-slate-800 dark:bg-slate-900">
