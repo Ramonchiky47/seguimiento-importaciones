@@ -343,7 +343,7 @@ export default async function MiDiaPage({
         </div>
       </div>
 
-      <FilasTarjetas resumen={resumenTarjetas} filas={filasTarjetas} />
+      <FilasTarjetas resumen={resumenTarjetas} filas={filasTarjetas} desplegable />
 
       {viajesPendientes > 0 && (
         <Link
