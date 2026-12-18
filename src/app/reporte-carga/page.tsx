@@ -10,7 +10,7 @@ import { BotonImprimir } from "../reporte-pricing/teu/BotonImprimir";
 export const dynamic = "force-dynamic";
 
 type Fila = { ej: string; tipo: "FCL" | "LCL"; mes: number; n: number };
-type Datos = { anios: number[]; filas: Fila[]; cancelados: { FCL: number; LCL: number } };
+type Datos = { anios: number[]; filas: Fila[] };
 
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 const MESES_LARGO = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -185,8 +185,7 @@ export default async function ReporteCargaPage({ searchParams }: { searchParams:
           <p className="text-xs font-semibold uppercase tracking-widest text-[#c2703d]">AV2 Logistics · Importación marítima</p>
           <h1 className="text-2xl font-extrabold">Carga de trabajo {anio}</h1>
           <p className="text-sm text-slate-500">
-            Servicios asignados a cada operativo por mes (fecha de alta del booking en Cargolink){anio === anioActual ? `, de enero a ${MESES_LARGO[meses - 1]}` : ""}. No incluye cancelados ({n0(d.cancelados.FCL)} FCL ·{" "}
-            {n0(d.cancelados.LCL)} LCL).
+            Servicios asignados a cada operativo por mes (fecha de alta del booking en Cargolink){anio === anioActual ? `, de enero a ${MESES_LARGO[meses - 1]}` : ""}.
           </p>
         </div>
 
