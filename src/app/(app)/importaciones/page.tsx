@@ -1,3 +1,4 @@
+import { exigirAccesoCompleto } from "@/lib/accesoTrack";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -50,6 +51,7 @@ export default async function ImportacionesPage({
     page?: string;
   }>;
 }) {
+  await exigirAccesoCompleto();
   const { q, sort, dir, estatus, pol, pod, page } = await searchParams;
   const myPermissions = await getMyPermissions();
   const supabase = await createClient();

@@ -1,3 +1,4 @@
+import { exigirAccesoCompleto } from "@/lib/accesoTrack";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { calcularDiasDemoras, fechaHoyMexico } from "@/lib/dateLabels";
@@ -72,6 +73,7 @@ export default async function DashboardPage({
     pod?: string | string[];
   }>;
 }) {
+  await exigirAccesoCompleto();
   const { mes, anio, pol, pod } = await searchParams;
   const polRaw = pol ? (Array.isArray(pol) ? pol : [pol]) : [];
   const podRaw = pod ? (Array.isArray(pod) ? pod : [pod]) : [];

@@ -16,10 +16,13 @@ export function AppNav({
   userEmail,
   showCatalogos,
   reporteVendedoresUrl,
+  soloTrack = false,
 }: {
   userEmail: string | null;
   showCatalogos: boolean;
   reporteVendedoresUrl?: string | null;
+  /** Ramón (18 dic 2026): Dashboard e Importaciones solo para su cuenta y administradores. */
+  soloTrack?: boolean;
 }) {
   const pathname = usePathname();
   const enCatalogos = pathname === "/catalogos" || pathname.startsWith("/catalogos/");
@@ -71,11 +74,9 @@ export function AppNav({
           {NAV_ITEMS.filter((item) => {
             if (enCatalogos) return item.href === "/catalogos";
             if (enOperaciones)
-              return (
-                item.href === "/dashboard" ||
-                item.href === "/importaciones" ||
-                item.href === "/track"
-              );
+              return soloTrack
+                ? item.href === "/track"
+                : item.href === "/dashboard" || item.href === "/importaciones" || item.href === "/track";
             if (enExportaciones) return item.href === "/exportaciones";
             return item.href !== "/catalogos" || showCatalogos;
           }).map((item) => {

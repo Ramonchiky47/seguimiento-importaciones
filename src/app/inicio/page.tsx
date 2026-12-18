@@ -1,3 +1,4 @@
+import { accesoCompletoTrack } from "@/lib/accesoTrack";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -106,6 +107,8 @@ export default async function InicioPage() {
     myPermissions.puede_pricing ||
     myPermissions.puede_transporte_terrestre ||
     puedeTransporteNacional === true;
+  // Ramón (18 dic 2026): sin acceso completo, Seguimiento de Importaciones abre directo Track › Mi día.
+  const completo = await accesoCompletoTrack();
   const showOperaciones = myPermissions.es_admin || myPermissions.puede_operaciones;
   const showOperacionesExportacion =
     myPermissions.es_admin || myPermissions.puede_operaciones_exportacion;
@@ -162,7 +165,7 @@ export default async function InicioPage() {
           )}
 
           {showOperaciones ? (
-            <Link href="/track/tablero" className="contents">
+            <Link href={completo ? "/track/tablero" : "/track/mi-dia"} className="contents">
               <CardShell
                 icon={<IconOperaciones />}
                 title="Operaciones"
