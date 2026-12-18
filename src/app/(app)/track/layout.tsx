@@ -41,7 +41,7 @@ export default async function TrackLayout({ children }: { children: React.ReactN
       </header>
       {children}
       {/* Misma ventana de indicadores y edición que Operaciones Marítima. */}
-      <OperacionDetalleModal puedeEditar={puedeEditarCargolink === true} />
+      <OperacionDetalleModal puedeEditar={puedeEditarCargolink === true} verCorreo={completo} />
     </div>
   );
 }

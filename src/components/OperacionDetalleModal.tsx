@@ -236,7 +236,8 @@ function texto(v: unknown): string {
   return v === null || v === undefined || v === "" ? "—" : String(v);
 }
 
-export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean }) {
+// Ramón (18 dic 2026): el botón "Correo" solo lo ven su cuenta y los administradores.
+export function OperacionDetalleModal({ puedeEditar, verCorreo = true }: { puedeEditar: boolean; verCorreo?: boolean }) {
   const [idBooking, setIdBooking] = useState<number | null>(null);
   const [op, setOp] = useState<Operacion | null>(null);
   const [hitos, setHitos] = useState<Hito[]>([]);
@@ -494,7 +495,7 @@ export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean })
                 Resumen de Operación
               </button>
             )}
-            {op && correo?.datos?.evidencia && (
+            {verCorreo && op && correo?.datos?.evidencia && (
               <BotonCorreo correo={correo} op={op} />
             )}
             {op && Boolean(op.seguro) && (
