@@ -7,7 +7,7 @@ import { CreditoBadge } from "@/components/CreditoBadge";
 import { creditoPorBooking } from "@/lib/credito";
 import { EtapasBooking, type HitoEtapa } from "@/components/EtapasBooking";
 import { propuestosPorHito, type NavieraPropuesto } from "@/lib/propuestoHito";
-import { CapturaDelCorreo, type DatosDelCorreo } from "@/components/CapturaDelCorreo";
+import { type DatosDelCorreo } from "@/components/CapturaDelCorreo";
 import { AbrirOperacionBoton } from "@/components/OperacionDetalleModal";
 import { RegresarTablero } from "@/components/RegresarTablero";
 import { BuscadorTrack } from "@/components/BuscadorTrack";
@@ -392,7 +392,7 @@ export default async function MiDiaPage({
               <li
                 data-buscar={`${f.no_booking} ${f.cliente ?? ""} ${f.ejecutivo ?? "Sin ejecutivo"}`}
                 data-seccion={f.seccion}
-                className={`${claseFilaEstatus(f.status_booking)} grid grid-cols-[6px_minmax(0,1fr)] gap-x-4 gap-y-2 overflow-hidden rounded-xl border border-slate-300 py-3 pr-4 dark:border-slate-600 text-sm sm:grid-cols-[6px_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.6fr)]`}
+                className={`${claseFilaEstatus(f.status_booking)} grid grid-cols-[6px_minmax(0,1fr)] gap-x-4 gap-y-2 overflow-hidden rounded-xl border border-slate-300 py-3 pr-4 dark:border-slate-600 text-sm sm:grid-cols-[6px_minmax(0,1.6fr)_minmax(0,0.6fr)]`}
               >
                 <span className={`row-span-4 self-stretch sm:row-span-2 ${peor.barra}`} aria-hidden="true" />
                 <div className="min-w-0">
@@ -419,41 +419,12 @@ export default async function MiDiaPage({
                   </Link>
                   <CreditoBadge si={credito.get(f.id_booking)} className="mt-1 block w-fit" />
                 </div>
-                {/* Lo que trajo el correo más reciente: zarpe, ETA y BL (Info correos). */}
-                {(() => {
-                  const c = correos.get(f.id_booking);
-                  const difEta = Boolean(c?.eta && f.eta && c.eta !== f.eta.slice(0, 10));
-                  return (
-                    <div className="col-start-2 self-start sm:col-start-auto">
-                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                        Correo{c ? ` · ${fechaCorta(c.fecha_correo.slice(0, 10))}` : ""}
-                      </p>
-                      {c ? (
-                        <dl className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 rounded-lg border border-slate-200 bg-white/80 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900/60">
-                          <dt className="text-slate-500">Zarpe</dt>
-                          <dd className="tabular-nums text-slate-900 dark:text-slate-100">{c.atd ? fechaCorta(c.atd) : "—"}</dd>
-                          <dt className="text-slate-500">ETA</dt>
-                          <dd className={`tabular-nums ${difEta ? "font-bold text-amber-700 dark:text-amber-400" : "text-slate-900 dark:text-slate-100"}`} title={difEta ? `Cargolink: ${fechaCorta(f.eta)}` : undefined}>
-                            {c.eta ? fechaCorta(c.eta) : "—"}
-                            {difEta && " ≠ CL"}
-                          </dd>
-                          <dt className="text-slate-500">BL</dt>
-                          <dd className="truncate font-mono text-[11px] text-slate-900 dark:text-slate-100" title={c.mbl ?? c.hbl ?? undefined}>
-                            {c.mbl ?? c.hbl ?? "—"}
-                          </dd>
-                        </dl>
-                      ) : (
-                        <p className="rounded-lg border border-dashed border-slate-200 px-2.5 py-1.5 text-xs text-slate-400 dark:border-slate-700">Sin correo</p>
-                      )}
-                    </div>
-                  );
-                })()}
                 <p
                   className={`hidden truncate text-xs sm:block ${f.ejecutivo ? "text-slate-500 dark:text-slate-400" : "font-bold text-red-700 dark:text-red-400"}`}
                 >
                   {f.ejecutivo ?? "Sin ejecutivo"}
                 </p>
-                <div className="col-start-2 min-w-0 sm:col-span-3">
+                <div className="col-start-2 min-w-0 sm:col-span-2">
                   {opsPorBooking.get(f.id_booking) ? (
                     <EtapasBooking
                       op={opsPorBooking.get(f.id_booking)!}
@@ -543,14 +514,6 @@ export default async function MiDiaPage({
                 <span className="truncate text-xs font-bold text-red-700 dark:text-red-400">Sin ejecutivo</span>
               )}
               <span className="text-xs text-slate-500 dark:text-slate-400">Booking {fechaCorta(z.fecha)}</span>
-              {correos.get(z.id_booking) && (
-                <CapturaDelCorreo
-                  idBooking={z.id_booking}
-                  noBooking={z.no_booking}
-                  correo={correos.get(z.id_booking)!}
-                  puedeEditar={puedeEditar === true}
-                />
-              )}
             </li>
           ))}
           {porZarpar.length === 0 && (

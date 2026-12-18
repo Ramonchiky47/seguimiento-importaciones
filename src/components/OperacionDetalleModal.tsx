@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ESTADOS, explicarPropuestaDias, fechaCorta, hoyMexico, type EstadoHito, ataReal } from "@/lib/track";
 import { NavieraDialog } from "@/components/NavieraDialog";
-import { VerCorreo, type Evidencia } from "@/components/VerCorreo";
+import { type Evidencia } from "@/components/VerCorreo";
 import { PropuestoCelda } from "@/components/PropuestoCelda";
 import { CapturaArribo, CapturaTransito, VentanaCaptura, resumenGrupo, semaforo } from "@/components/CapturaGrupo";
 import { cargolinkDeHito, propuestosPorHito, type NavieraPropuesto } from "@/lib/propuestoHito";
@@ -236,8 +236,7 @@ function texto(v: unknown): string {
   return v === null || v === undefined || v === "" ? "—" : String(v);
 }
 
-// Ramón (18 dic 2026): el botón "Correo" solo lo ven su cuenta y los administradores.
-export function OperacionDetalleModal({ puedeEditar, verCorreo = true }: { puedeEditar: boolean; verCorreo?: boolean }) {
+export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean }) {
   const [idBooking, setIdBooking] = useState<number | null>(null);
   const [op, setOp] = useState<Operacion | null>(null);
   const [hitos, setHitos] = useState<Hito[]>([]);
@@ -495,9 +494,7 @@ export function OperacionDetalleModal({ puedeEditar, verCorreo = true }: { puede
                 Resumen de Operación
               </button>
             )}
-            {verCorreo && op && correo?.datos?.evidencia && (
-              <BotonCorreo correo={correo} op={op} />
-            )}
+            {/* Ramón (18 dic 2026): los correos se consultan en Resumen de Operación; sin botón aparte. */}
             {op && Boolean(op.seguro) && (
               <a
                 href={`${CARPETA_SEGUROS}/${encodeURIComponent(String(op.no_booking ?? ""))}.pdf`}
@@ -935,43 +932,6 @@ type CorreoBooking = {
   fecha_correo: string | null;
   datos: { evidencia?: Evidencia; atd_iso?: string | null; eta_iso?: string | null; mbl?: string | null; hbl?: string | null } | null;
 };
-
-// Correo con instrucciones del booking junto a "Cambio interactivo". Se actualiza solo:
-// el agente de correos (8, 11 y 15 h) reescribe info_correos al encontrar algo nuevo.
-// Si el zarpe o la ETA del correo no coinciden con Cargolink, se marca en ámbar.
-function BotonCorreo({ correo, op }: { correo: CorreoBooking; op: Operacion }) {
-  const d = correo.datos ?? {};
-  const distinta = (deCorreo?: string | null, deCargolink?: unknown) =>
-    Boolean(deCorreo && String(deCargolink ?? "").slice(0, 10) !== deCorreo.slice(0, 10));
-  const cambios = [
-    distinta(d.atd_iso, op.etd_atd) && `zarpe ${fechaCorta(d.atd_iso as string)}`,
-    distinta(d.eta_iso, op.eta) && `ETA ${fechaCorta(d.eta_iso as string)}`,
-  ].filter(Boolean) as string[];
-  const fecha = correo.fecha_correo
-    ? new Date(correo.fecha_correo).toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short" })
-    : "";
-  return (
-    <VerCorreo
-      evidencia={d.evidencia as Evidencia}
-      booking={String(op.no_booking ?? "")}
-      className={`flex min-h-10 items-center gap-1.5 rounded-md border px-3 text-sm font-semibold ${
-        cambios.length
-          ? "border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-200"
-          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-      }`}
-      boton={
-        <>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2" />
-            <path d="m3 7 9 6 9-6" />
-          </svg>
-          Correo {fecha}
-          {cambios.length > 0 && <span className="text-xs font-normal">· trae {cambios.join(" y ")}</span>}
-        </>
-      }
-    />
-  );
-}
 
 export function abrirOperacion(idBooking: number) {
   window.dispatchEvent(new CustomEvent(EVENTO_ABRIR_OPERACION, { detail: idBooking }));
