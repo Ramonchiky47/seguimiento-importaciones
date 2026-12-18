@@ -1,18 +1,18 @@
 // Reporte de carga de trabajo (Ramón, 18 dic 2026), Track › Reportes.
-// Servicios marítimos de importación asignados por operativo y mes del año elegido, FCL y LCL por separado.
+// Servicios marítimos de importación asignados por operativo y mes del año elegido, FCL, LCL y total en un cuadro;
+// clic en un número abre el detalle (TablaCarga).
 // Mes = fecha de alta del booking en Cargolink; no cuenta cancelados. Datos: rpc reporte_carga_trabajo.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { accesoReporteDirectivo } from "@/lib/accesoTrack";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BotonImprimir } from "../reporte-pricing/teu/BotonImprimir";
+import { TablaCarga, type Fila, type Servicio } from "./TablaCarga";
 
 export const dynamic = "force-dynamic";
 
-type Fila = { ej: string; tipo: "FCL" | "LCL"; mes: number; n: number };
-type Datos = { anios: number[]; filas: Fila[] };
+type Datos = { anios: number[]; filas: Fila[]; servicios: Servicio[] };
 
-const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 const MESES_LARGO = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const n0 = (n: number) => (n ?? 0).toLocaleString("es-MX");
 const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0);
@@ -30,96 +30,6 @@ function Kpi({ label, valor, nota, color = "text-slate-900 dark:text-slate-50" }
       <p className={`mt-1 text-2xl font-extrabold tabular-nums ${color}`}>{valor}</p>
       {nota && <p className="mt-0.5 text-xs text-slate-500">{nota}</p>}
     </div>
-  );
-}
-
-// Un solo cuadro (Ramón, 18 dic 2026): FCL, LCL y total de servicios por operativo y mes.
-function Tabla({ filas, meses }: { filas: Fila[]; meses: number }) {
-  type Op = { ej: string; f: number[]; l: number[]; tf: number; tl: number; total: number };
-  const ops = new Map<string, Op>();
-  for (const x of filas) {
-    if (!ops.has(x.ej)) ops.set(x.ej, { ej: x.ej, f: Array(12).fill(0), l: Array(12).fill(0), tf: 0, tl: 0, total: 0 });
-    const o = ops.get(x.ej)!;
-    if (x.tipo === "FCL") {
-      o.f[x.mes - 1] += x.n;
-      o.tf += x.n;
-    } else {
-      o.l[x.mes - 1] += x.n;
-      o.tl += x.n;
-    }
-    o.total += x.n;
-  }
-  const lista = [...ops.values()].sort((a, b) => b.total - a.total);
-  const tot: Op = { ej: "TOTAL", f: Array(12).fill(0), l: Array(12).fill(0), tf: 0, tl: 0, total: 0 };
-  for (const o of lista) {
-    for (let i = 0; i < 12; i++) {
-      tot.f[i] += o.f[i];
-      tot.l[i] += o.l[i];
-    }
-    tot.tf += o.tf;
-    tot.tl += o.tl;
-    tot.total += o.total;
-  }
-  const max = Math.max(1, ...lista.flatMap((o) => o.f.map((n, i) => n + o.l[i])));
-  const fondo = (n: number) => {
-    if (!n) return "text-slate-300 dark:text-slate-600";
-    const a = n / max;
-    return a > 0.66 ? "bg-[#16232f] text-white" : a > 0.33 ? "bg-[#16232f]/55 text-white" : "bg-[#16232f]/10";
-  };
-  const celda = (f: number, l: number, clase: string) => (
-    <div className={`rounded px-1 py-1 text-center leading-tight tabular-nums ${clase}`}>
-      <div className="text-[13px] font-bold">{f + l || "·"}</div>
-      {f + l > 0 && (
-        <div className="text-[9px] opacity-80">
-          {f} F · {l} L
-        </div>
-      )}
-    </div>
-  );
-  const fila = (o: Op, total = false) => (
-    <tr key={o.ej} className={total ? "border-t-2 border-slate-300 bg-slate-50 font-bold dark:border-slate-600 dark:bg-slate-800" : "border-t border-slate-100 dark:border-slate-800"}>
-      <td className="whitespace-nowrap px-3 py-1.5 font-semibold">{total ? "Total" : titulo(o.ej)}</td>
-      {o.f.map((n, i) => (
-        <td key={i} className="px-0.5 py-1">
-          {celda(n, o.l[i], total ? "" : fondo(n + o.l[i]))}
-        </td>
-      ))}
-      <td className="border-l border-slate-200 px-2 py-1.5 text-right tabular-nums dark:border-slate-700">{n0(o.tf)}</td>
-      <td className="px-2 py-1.5 text-right tabular-nums">{n0(o.tl)}</td>
-      <td className="px-2 py-1.5 text-right font-bold tabular-nums">{n0(o.total)}</td>
-      <td className="px-2 py-1.5 text-right tabular-nums">{total ? "100" : pct(o.total, tot.total)}%</td>
-      <td className="px-3 py-1.5 text-right tabular-nums">{(o.total / meses).toFixed(1)}</td>
-    </tr>
-  );
-  if (lista.length === 0)
-    return <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">Sin servicios en este año.</p>;
-  return (
-    <section className="space-y-2">
-      <p className="text-xs text-slate-500">Cada mes: total de servicios y abajo cuántos son FCL (F) y LCL (L). Más oscuro = más servicios.</p>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <table className="w-full text-xs">
-          <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500 dark:bg-slate-800">
-            <tr>
-              <th className="px-3 py-2 text-left">Operativo</th>
-              {MESES.map((m) => (
-                <th key={m} className="px-1 py-2 text-center">
-                  {m}
-                </th>
-              ))}
-              <th className="border-l border-slate-200 px-2 py-2 text-right dark:border-slate-700">FCL</th>
-              <th className="px-2 py-2 text-right">LCL</th>
-              <th className="px-2 py-2 text-right">Total</th>
-              <th className="px-2 py-2 text-right">% del año</th>
-              <th className="px-3 py-2 text-right">Prom. / mes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lista.map((o) => fila(o))}
-            {fila(tot, true)}
-          </tbody>
-        </table>
-      </div>
-    </section>
   );
 }
 
@@ -202,7 +112,22 @@ export default async function ReporteCargaPage({ searchParams }: { searchParams:
           />
         </div>
 
-        <Tabla filas={d.filas} meses={meses} />
+        <section className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-sm leading-relaxed text-slate-700 dark:border-blue-900 dark:bg-blue-950/30 dark:text-slate-200">
+          <p className="font-bold text-slate-900 dark:text-slate-50">Cómo leer este reporte</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            <li>
+              Cada número son los <b>servicios (bookings) que se dieron de alta en Cargolink en ese mes y que tiene asignados ese operativo</b>. Es la carga nueva que le entró en el mes, no lo que tiene abierto hoy.
+            </li>
+            <li>El número grande es el total del mes; abajo, cuántos son FCL (F, contenedor completo) y LCL (L, carga consolidada).</li>
+            <li>Más oscuro = más servicios. Las columnas FCL, LCL y Total suman el año; Prom. / mes divide entre los meses que van del año.</li>
+            <li>No cuenta servicios cancelados. Un servicio cuenta para el operativo que tiene asignado hoy en Cargolink.</li>
+            <li>
+              <b>Da clic en cualquier número</b> para ver el detalle: booking, cliente, ruta, fechas y si sigue vigente o ya se cerró.
+            </li>
+          </ul>
+        </section>
+
+        <TablaCarga filas={d.filas} servicios={d.servicios} meses={meses} anio={anio} />
       </main>
     </div>
   );
