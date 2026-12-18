@@ -33,96 +33,92 @@ function Kpi({ label, valor, nota, color = "text-slate-900 dark:text-slate-50" }
   );
 }
 
-// Clases completas (Tailwind no genera clases armadas al vuelo).
-const PALETA = {
-  FCL: { fuerte: "bg-[#16232f] text-white font-bold", medio: "bg-[#16232f]/60 text-white font-semibold", suave: "bg-[#16232f]/15", barra: "bg-[#16232f]" },
-  LCL: { fuerte: "bg-[#c2703d] text-white font-bold", medio: "bg-[#c2703d]/60 text-white font-semibold", suave: "bg-[#c2703d]/15", barra: "bg-[#c2703d]" },
-};
-
-function Tabla({ tipo, filas, meses }: { tipo: "FCL" | "LCL"; filas: Fila[]; meses: number }) {
-  const pal = PALETA[tipo];
-  const mias = filas.filter((f) => f.tipo === tipo);
-  const ops = new Map<string, number[]>();
-  for (const f of mias) {
-    if (!ops.has(f.ej)) ops.set(f.ej, Array(12).fill(0));
-    ops.get(f.ej)![f.mes - 1] += f.n;
+// Un solo cuadro (Ramón, 18 dic 2026): FCL, LCL y total de servicios por operativo y mes.
+function Tabla({ filas, meses }: { filas: Fila[]; meses: number }) {
+  type Op = { ej: string; f: number[]; l: number[]; tf: number; tl: number; total: number };
+  const ops = new Map<string, Op>();
+  for (const x of filas) {
+    if (!ops.has(x.ej)) ops.set(x.ej, { ej: x.ej, f: Array(12).fill(0), l: Array(12).fill(0), tf: 0, tl: 0, total: 0 });
+    const o = ops.get(x.ej)!;
+    if (x.tipo === "FCL") {
+      o.f[x.mes - 1] += x.n;
+      o.tf += x.n;
+    } else {
+      o.l[x.mes - 1] += x.n;
+      o.tl += x.n;
+    }
+    o.total += x.n;
   }
-  const lista = [...ops.entries()].map(([ej, m]) => ({ ej, m, total: m.reduce((a, b) => a + b, 0) })).sort((a, b) => b.total - a.total);
-  const porMes = Array.from({ length: 12 }, (_, i) => lista.reduce((a, o) => a + o.m[i], 0));
-  const total = porMes.reduce((a, b) => a + b, 0);
-  const max = Math.max(1, ...lista.flatMap((o) => o.m));
-  const maxMes = Math.max(1, ...porMes);
+  const lista = [...ops.values()].sort((a, b) => b.total - a.total);
+  const tot: Op = { ej: "TOTAL", f: Array(12).fill(0), l: Array(12).fill(0), tf: 0, tl: 0, total: 0 };
+  for (const o of lista) {
+    for (let i = 0; i < 12; i++) {
+      tot.f[i] += o.f[i];
+      tot.l[i] += o.l[i];
+    }
+    tot.tf += o.tf;
+    tot.tl += o.tl;
+    tot.total += o.total;
+  }
+  const max = Math.max(1, ...lista.flatMap((o) => o.f.map((n, i) => n + o.l[i])));
   const fondo = (n: number) => {
     if (!n) return "text-slate-300 dark:text-slate-600";
     const a = n / max;
-    return a > 0.66 ? pal.fuerte : a > 0.33 ? pal.medio : pal.suave;
+    return a > 0.66 ? "bg-[#16232f] text-white" : a > 0.33 ? "bg-[#16232f]/55 text-white" : "bg-[#16232f]/10";
   };
-  return (
-    <section className="space-y-2 break-inside-avoid">
-      <div className="flex items-baseline gap-3">
-        <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">{tipo === "FCL" ? "FCL · contenedor completo" : "LCL · carga consolidada"}</h2>
-        <span className="text-sm text-slate-500">
-          {n0(total)} servicios · {n0(lista.length)} operativos
-        </span>
-      </div>
-      {lista.length === 0 ? (
-        <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">Sin servicios {tipo} en este año.</p>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500 dark:bg-slate-800">
-              <tr>
-                <th className="px-3 py-2 text-left">Operativo</th>
-                {MESES.map((m) => (
-                  <th key={m} className="px-1 py-2 text-center">
-                    {m}
-                  </th>
-                ))}
-                <th className="px-2 py-2 text-right">Total</th>
-                <th className="px-2 py-2 text-right">% del año</th>
-                <th className="px-3 py-2 text-right">Prom. / mes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lista.map((o) => (
-                <tr key={o.ej} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="whitespace-nowrap px-3 py-1.5 font-semibold">{titulo(o.ej)}</td>
-                  {o.m.map((n, i) => (
-                    <td key={i} className="px-0.5 py-1">
-                      <div className={`rounded px-1 py-1 text-center tabular-nums ${fondo(n)}`}>{n || "·"}</div>
-                    </td>
-                  ))}
-                  <td className="px-2 py-1.5 text-right font-bold tabular-nums">{n0(o.total)}</td>
-                  <td className="px-2 py-1.5 text-right tabular-nums">{pct(o.total, total)}%</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{(o.total / meses).toFixed(1)}</td>
-                </tr>
-              ))}
-              <tr className="border-t-2 border-slate-300 bg-slate-50 font-bold dark:border-slate-600 dark:bg-slate-800">
-                <td className="px-3 py-2">Total</td>
-                {porMes.map((n, i) => (
-                  <td key={i} className="px-0.5 py-2 text-center tabular-nums">
-                    {n || "·"}
-                  </td>
-                ))}
-                <td className="px-2 py-2 text-right tabular-nums">{n0(total)}</td>
-                <td className="px-2 py-2 text-right">100%</td>
-                <td className="px-3 py-2 text-right tabular-nums">{(total / meses).toFixed(1)}</td>
-              </tr>
-              <tr>
-                <td className="px-3 pb-2 pt-1 text-[10px] uppercase tracking-wide text-slate-400">Volumen del mes</td>
-                {porMes.map((n, i) => (
-                  <td key={i} className="px-1 pb-2 pt-1 align-bottom">
-                    <div className="flex h-10 items-end justify-center">
-                      <div className={`w-4 rounded-t ${pal.barra}`} style={{ height: `${Math.max(n ? 6 : 0, (100 * n) / maxMes)}%` }} title={`${MESES_LARGO[i]}: ${n}`} />
-                    </div>
-                  </td>
-                ))}
-                <td colSpan={3} />
-              </tr>
-            </tbody>
-          </table>
+  const celda = (f: number, l: number, clase: string) => (
+    <div className={`rounded px-1 py-1 text-center leading-tight tabular-nums ${clase}`}>
+      <div className="text-[13px] font-bold">{f + l || "·"}</div>
+      {f + l > 0 && (
+        <div className="text-[9px] opacity-80">
+          {f} F · {l} L
         </div>
       )}
+    </div>
+  );
+  const fila = (o: Op, total = false) => (
+    <tr key={o.ej} className={total ? "border-t-2 border-slate-300 bg-slate-50 font-bold dark:border-slate-600 dark:bg-slate-800" : "border-t border-slate-100 dark:border-slate-800"}>
+      <td className="whitespace-nowrap px-3 py-1.5 font-semibold">{total ? "Total" : titulo(o.ej)}</td>
+      {o.f.map((n, i) => (
+        <td key={i} className="px-0.5 py-1">
+          {celda(n, o.l[i], total ? "" : fondo(n + o.l[i]))}
+        </td>
+      ))}
+      <td className="border-l border-slate-200 px-2 py-1.5 text-right tabular-nums dark:border-slate-700">{n0(o.tf)}</td>
+      <td className="px-2 py-1.5 text-right tabular-nums">{n0(o.tl)}</td>
+      <td className="px-2 py-1.5 text-right font-bold tabular-nums">{n0(o.total)}</td>
+      <td className="px-2 py-1.5 text-right tabular-nums">{total ? "100" : pct(o.total, tot.total)}%</td>
+      <td className="px-3 py-1.5 text-right tabular-nums">{(o.total / meses).toFixed(1)}</td>
+    </tr>
+  );
+  if (lista.length === 0)
+    return <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">Sin servicios en este año.</p>;
+  return (
+    <section className="space-y-2">
+      <p className="text-xs text-slate-500">Cada mes: total de servicios y abajo cuántos son FCL (F) y LCL (L). Más oscuro = más servicios.</p>
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <table className="w-full text-xs">
+          <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500 dark:bg-slate-800">
+            <tr>
+              <th className="px-3 py-2 text-left">Operativo</th>
+              {MESES.map((m) => (
+                <th key={m} className="px-1 py-2 text-center">
+                  {m}
+                </th>
+              ))}
+              <th className="border-l border-slate-200 px-2 py-2 text-right dark:border-slate-700">FCL</th>
+              <th className="px-2 py-2 text-right">LCL</th>
+              <th className="px-2 py-2 text-right">Total</th>
+              <th className="px-2 py-2 text-right">% del año</th>
+              <th className="px-3 py-2 text-right">Prom. / mes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lista.map((o) => fila(o))}
+            {fila(tot, true)}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -206,8 +202,7 @@ export default async function ReporteCargaPage({ searchParams }: { searchParams:
           />
         </div>
 
-        <Tabla tipo="FCL" filas={d.filas} meses={meses} />
-        <Tabla tipo="LCL" filas={d.filas} meses={meses} />
+        <Tabla filas={d.filas} meses={meses} />
       </main>
     </div>
   );
