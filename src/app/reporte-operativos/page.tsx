@@ -90,6 +90,11 @@ type Datos = {
   operativos: Op[];
 };
 
+const PERIODOS = [
+  { valor: "desde", label: "ATD desde 2 nov 2026 o sin ATD" },
+  { valor: "antes", label: "ATD antes del 2 nov 2026" },
+  { valor: "todos", label: "Todos los vigentes" },
+];
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const valida = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : undefined);
 const n0 = (n: number) => (n ?? 0).toLocaleString("es-MX");
@@ -170,7 +175,7 @@ const SERVICIOS = [
 export default async function ReporteOperativosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ desde?: string; hasta?: string; operativo?: string; cliente?: string; servicio?: string }>;
+  searchParams: Promise<{ desde?: string; hasta?: string; operativo?: string; cliente?: string; servicio?: string; periodo?: string }>;
 }) {
   if (!(await accesoReporteDirectivo())) redirect("/track/mi-dia");
   const sp = await searchParams;
@@ -184,6 +189,9 @@ export default async function ReporteOperativosPage({
   const operativo = sp.operativo?.trim().toUpperCase() || null;
   const cliente = sp.cliente?.trim() || null;
   const servicio = SERVICIOS.some((x) => x.valor === sp.servicio) ? (sp.servicio as string) : null;
+  // Mismo corte que Track › Operación: por defecto ATD desde el 2 nov 2026 o sin ATD.
+  const periodo = PERIODOS.some((x) => x.valor === sp.periodo) ? (sp.periodo as string) : "desde";
+  const pPeriodo = periodo === "todos" ? null : periodo;
   const [{ data, error }, { data: dataEst, error: errorEst }] = await Promise.all([
     supabase.rpc("reporte_operativos", {
       p_desde: desde,
@@ -191,8 +199,9 @@ export default async function ReporteOperativosPage({
       p_ejecutivo: operativo,
       p_cliente: cliente,
       p_servicio: servicio,
+      p_periodo: pPeriodo,
     }),
-    supabase.rpc("reporte_operativos_estatus", { p_ejecutivo: operativo, p_cliente: cliente, p_servicio: servicio }),
+    supabase.rpc("reporte_operativos_estatus", { p_ejecutivo: operativo, p_cliente: cliente, p_servicio: servicio, p_periodo: pPeriodo }),
   ]);
   if (error || !data || errorEst || !dataEst) {
     return <p className="p-8 text-sm text-red-700">No se pudo generar el reporte: {(error ?? errorEst)?.message}</p>;
@@ -208,6 +217,7 @@ export default async function ReporteOperativosPage({
     operativo && `Operativo: ${titulo(operativo)}`,
     cliente && `Cliente: ${titulo(cliente)}`,
     servicio && `Servicio: ${SERVICIOS.find((x) => x.valor === servicio)!.label}`,
+    `Embarques: ${PERIODOS.find((x) => x.valor === periodo)!.label}`,
   ].filter(Boolean) as string[];
   const ops = d.operativos.filter((o) => o.vigentes > 0 || o.periodo_fcl + o.periodo_lcl > 0);
   const movTot = d.automatizacion.reduce((s, a) => s + a.total, 0);
@@ -304,6 +314,16 @@ export default async function ReporteOperativosPage({
               ))}
             </select>
           </label>
+          <label className="flex flex-col gap-1 font-medium text-slate-600">
+            Embarques (ATD)
+            <select name="periodo" defaultValue={periodo} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800">
+              {PERIODOS.map((x) => (
+                <option key={x.valor} value={x.valor}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="flex min-w-64 flex-col gap-1 font-medium text-slate-600">
             Cliente
             <input
@@ -322,7 +342,7 @@ export default async function ReporteOperativosPage({
           <button type="submit" className="rounded-md bg-[#16232f] px-4 py-2 text-sm font-semibold text-white hover:bg-[#22344a]">
             Actualizar
           </button>
-          {filtros.length > 0 && (
+          {(filtros.length > 1 || periodo !== "desde") && (
             <Link href={`/reporte-operativos?desde=${desde}&hasta=${hasta}`} className="py-2 text-sm font-semibold text-blue-700 hover:underline">
               Quitar filtros
             </Link>
