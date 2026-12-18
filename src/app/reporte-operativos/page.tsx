@@ -36,7 +36,19 @@ type Op = {
   mov_app: number;
   mov_cargolink: number;
 };
+type Puntualidad = {
+  ej: string;
+  total: number;
+  a_tiempo: number;
+  tarde: number;
+  vencido: number;
+  prom_tarde: number;
+  por_hito: { hito: string; tarde: number; vencido: number }[];
+};
+type Atraso = { ej: string; no_booking: string; cliente: string | null; hito: string; fecha_plan: string; dias: number; regla: string | null; eta: string | null; ata: string | null };
 type Datos = {
+  puntualidad: Puntualidad[];
+  atrasos: Atraso[];
   opciones: { operativos: string[]; clientes: string[] };
   resumen: Record<string, number>;
   automatizacion: { etapa: string; total: number; sistema: number; app: number; cargolink: number }[];
@@ -165,6 +177,14 @@ export default async function ReporteOperativosPage({
   lectura.push(
     `En el periodo, el sistema hizo ${n0(movSis)} de ${n0(movTot)} movimientos de etapa en Cargolink (${pct(movSis, movTot)}%). El 18 dic se activó el cierre automático de salida, ETA, ATA, transbordo, vacío y aviso de zarpe, así que este porcentaje sube desde ahora.`,
   );
+  const punt = d.puntualidad.filter((p) => p.ej !== "SIN EJECUTIVO" && p.total >= 20);
+  const aTiempo = (p: Puntualidad) => pct(p.a_tiempo, p.total);
+  const peorPunt = [...punt].sort((a, b) => aTiempo(a) - aTiempo(b))[0];
+  const mejorPunt = [...punt].sort((a, b) => aTiempo(b) - aTiempo(a))[0];
+  if (peorPunt && mejorPunt && peorPunt.ej !== mejorPunt.ej)
+    lectura.unshift(
+      `Puntualidad del periodo: ${titulo(mejorPunt.ej)} cumple ${aTiempo(mejorPunt)}% de sus tareas a tiempo; ${titulo(peorPunt.ej)} solo ${aTiempo(peorPunt)}% (${n0(peorPunt.vencido)} siguen vencidas y las que cierra tarde llevan ${peorPunt.prom_tarde} días de retraso en promedio).`,
+    );
   if (r.sin_ejecutivo) lectura.push(`${n0(r.sin_ejecutivo)} embarques vigentes no tienen ejecutivo asignado en Cargolink.`);
 
   return (
@@ -265,6 +285,131 @@ export default async function ReporteOperativosPage({
               <li key={l}>{l}</li>
             ))}
           </ul>
+        </Seccion>
+
+        <Seccion
+          titulo="Puntualidad: ¿se cumplen los compromisos?"
+          nota="Tareas con fecha compromiso dentro del periodo (aviso de arribo, telex, revalidación, ATA, avisos al cliente, vacío, etc.). A tiempo = se cerró en o antes de su fecha. Ordenado de peor a mejor."
+        >
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500 dark:bg-slate-800">
+                <tr>
+                  <th className="px-3 py-2">Operativo</th>
+                  <th className="px-2 py-2 text-right">Tareas</th>
+                  <th className="px-2 py-2">A tiempo</th>
+                  <th className="px-2 py-2 text-right">Cerradas tarde</th>
+                  <th className="px-2 py-2 text-right">Días tarde (prom.)</th>
+                  <th className="px-2 py-2 text-right">Siguen vencidas</th>
+                  <th className="px-3 py-2">Dónde se atrasa</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...d.puntualidad]
+                  .filter((p) => p.total > 0)
+                  .sort((a, b) => pct(a.a_tiempo, a.total) - pct(b.a_tiempo, b.total))
+                  .map((p) => {
+                    const v = pct(p.a_tiempo, p.total);
+                    return (
+                      <tr key={p.ej} className="border-t border-slate-100 dark:border-slate-800">
+                        <td className="px-3 py-2 font-semibold">{titulo(p.ej)}</td>
+                        <td className="px-2 py-2 text-right tabular-nums">{n0(p.total)}</td>
+                        <td className="px-2 py-2">
+                          <div className="flex items-center gap-2">
+                            <Barra
+                              total={p.total}
+                              partes={[
+                                { n: p.a_tiempo, color: "bg-emerald-500", label: "A tiempo" },
+                                { n: p.tarde, color: "bg-amber-400", label: "Tarde" },
+                                { n: p.vencido, color: "bg-red-500", label: "Vencidas" },
+                              ]}
+                            />
+                            <span className={`w-10 shrink-0 text-right font-bold tabular-nums ${v < 60 ? "text-red-700" : v < 80 ? "text-amber-700" : "text-emerald-700"}`}>{v}%</span>
+                          </div>
+                        </td>
+                        <td className="px-2 py-2 text-right tabular-nums">{n0(p.tarde)}</td>
+                        <td className="px-2 py-2 text-right tabular-nums">{p.prom_tarde ? `${p.prom_tarde} d` : "—"}</td>
+                        <td className={`px-2 py-2 text-right tabular-nums ${p.vencido ? "font-bold text-red-700" : ""}`}>{n0(p.vencido)}</td>
+                        <td className="px-3 py-2 text-slate-600 dark:text-slate-300">
+                          {p.por_hito
+                            .slice(0, 3)
+                            .map((h) => `${h.hito} (${h.tarde + h.vencido})`)
+                            .join(" · ") || "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+            <p className="px-3 py-2 text-[11px] text-slate-500">
+              <span className="mr-3 inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-500" /> A tiempo</span>
+              <span className="mr-3 inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-400" /> Cerrada tarde</span>
+              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-500" /> Sigue vencida</span>
+            </p>
+          </div>
+        </Seccion>
+
+        <Seccion
+          titulo="Retrasos para revisar con cada operativo"
+          nota="Tareas vencidas hoy, de la más antigua a la más reciente, con preguntas concretas para la junta. Los críticos (telex o revalidación con el buque arribado) generan demoras."
+        >
+          <div className="grid gap-3 md:grid-cols-2">
+            {ops
+              .filter((o) => d.atrasos.some((a) => a.ej === o.ej))
+              .sort((a, b) => d.atrasos.filter((x) => x.ej === b.ej).length - d.atrasos.filter((x) => x.ej === a.ej).length)
+              .map((o) => {
+                const suyos = d.atrasos.filter((a) => a.ej === o.ej);
+                const p = d.puntualidad.find((x) => x.ej === o.ej);
+                const hitoPeor = p?.por_hito[0];
+                const preguntas = [
+                  ...suyos.slice(0, 3).map((a) => `¿Por qué ${a.no_booking} (${titulo(a.cliente)}) lleva ${a.dias} días sin ${a.hito.toLowerCase()}?`),
+                  hitoPeor && `En el periodo se atrasó ${hitoPeor.tarde + hitoPeor.vencido} veces en ${hitoPeor.hito.toLowerCase()}: ¿qué le falta para cerrarlo a tiempo?`,
+                  o.criticos > 0 && `Tiene ${o.criticos} contenedores arribados con telex o revalidación pendiente: ¿quién está pagando las demoras?`,
+                  o.sin_dias > 0 && `${o.sin_dias} embarques arribaron sin días libres capturados: ¿cómo sabe cuándo empiezan las demoras?`,
+                ].filter(Boolean) as string[];
+                return (
+                  <article key={o.ej} className="break-inside-avoid space-y-2 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="text-sm font-bold">{titulo(o.ej)}</h3>
+                      <span className="text-xs font-semibold text-red-700">
+                        {suyos.length} vencidas{p ? ` · ${pct(p.a_tiempo, p.total)}% a tiempo` : ""}
+                      </span>
+                    </div>
+                    <table className="w-full text-[11px]">
+                      <thead className="text-left text-slate-500">
+                        <tr>
+                          <th className="py-1 pr-2">Booking</th>
+                          <th className="py-1 pr-2">Cliente</th>
+                          <th className="py-1 pr-2">Tarea</th>
+                          <th className="py-1 pr-2">Compromiso</th>
+                          <th className="py-1 text-right">Días</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {suyos.slice(0, 10).map((a) => (
+                          <tr key={`${a.no_booking}-${a.hito}`} className="border-t border-slate-100 dark:border-slate-800">
+                            <td className="py-1 pr-2 font-mono font-semibold">{a.no_booking}</td>
+                            <td className="max-w-40 truncate py-1 pr-2">{titulo(a.cliente)}</td>
+                            <td className="py-1 pr-2">{a.hito}</td>
+                            <td className="py-1 pr-2 tabular-nums">{fechaLarga(a.fecha_plan)}</td>
+                            <td className={`py-1 text-right font-bold tabular-nums ${a.dias > 15 ? "text-red-700" : "text-amber-700"}`}>{a.dias}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {suyos.length > 10 && <p className="text-[11px] text-slate-500">y {suyos.length - 10} vencidas más</p>}
+                    <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
+                      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Preguntas para la junta</p>
+                      <ul className="list-disc space-y-0.5 pl-4 text-xs text-slate-700 dark:text-slate-300">
+                        {preguntas.map((q) => (
+                          <li key={q}>{q}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </article>
+                );
+              })}
+          </div>
         </Seccion>
 
         <Seccion titulo="Comparativo por operativo" nota="Carga = tareas vencidas o de hoy por cada 10 embarques vigentes. Movimientos = cambios de etapa en Cargolink en el periodo.">
