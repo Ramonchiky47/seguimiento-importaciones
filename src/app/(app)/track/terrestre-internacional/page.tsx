@@ -1,3 +1,4 @@
+import { exigirAccesoCompleto } from "@/lib/accesoTrack";
 import { createClient } from "@/lib/supabase/server";
 import { OperacionesTerrestre } from "./OperacionesTerrestre";
 import type { OperacionTerrestre } from "./tipos";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 // Operaciones Terrestre Internacional: réplica del tablero de Notion
 // "5 - TERRESTRE INTERNACIONAL", con tablero por estatus, tabla, edición e historial.
 export default async function TerrestreInternacionalPage() {
+  await exigirAccesoCompleto();
   const supabase = await createClient();
   // La API entrega máximo 1,000 filas por consulta: se pide de mil en mil.
   const data: OperacionTerrestre[] = [];

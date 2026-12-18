@@ -81,7 +81,8 @@ function Barras({ titulo, grupos, total, max = 12, id }: { titulo: string; grupo
 
 export default async function ReporteTeuPage({ searchParams }: { searchParams: Promise<Params> }) {
   const permisos = await getMyPermissions();
-  if (!permisos.es_admin && !permisos.puede_pricing) redirect("/inicio");
+  // También Operaciones: los abre desde Track › Reportes (18 dic 2026).
+  if (!permisos.es_admin && !permisos.puede_pricing && !permisos.puede_operaciones) redirect("/inicio");
   const sp = await searchParams;
   const hoy = new Date();
   let desde = valida(sp.desde) ?? `${hoy.getFullYear()}-01-01`;
@@ -129,7 +130,7 @@ export default async function ReporteTeuPage({ searchParams }: { searchParams: P
         <div className="mx-auto flex max-w-7xl items-center gap-6 px-8 py-3.5">
           <span className="text-[15px] font-bold text-white">TrackAv2</span>
           <span className="text-sm font-medium text-slate-300">Reporte de TEU · FCL</span>
-          <Link href="/reporte-pricing" className="text-[13px] font-medium text-slate-300 hover:text-white">
+          <Link href={permisos.es_admin || permisos.puede_pricing ? "/reporte-pricing" : "/track/reportes"} className="text-[13px] font-medium text-slate-300 hover:text-white">
             ← Regresar a Reportes
           </Link>
         </div>

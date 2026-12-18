@@ -1,3 +1,4 @@
+import { exigirAccesoCompleto } from "@/lib/accesoTrack";
 import { createClient } from "@/lib/supabase/server";
 import { MultiSelectFilter } from "@/components/MultiSelectFilter";
 import { TrackEjecutivoFilter } from "@/components/TrackEjecutivoFilter";
@@ -24,6 +25,7 @@ export default async function PropuestasPage({
 }: {
   searchParams: Promise<{ ejecutivo?: string | string[]; estatus?: string | string[]; atd?: string | string[] }>;
 }) {
+  await exigirAccesoCompleto();
   const { ejecutivo, estatus, atd } = await searchParams;
   const { filtro: ejecutivoRaw } = ejecutivosTrack(ejecutivo);
   const estatusSel = estatusBooking(estatus, ESTATUS_TRACK);

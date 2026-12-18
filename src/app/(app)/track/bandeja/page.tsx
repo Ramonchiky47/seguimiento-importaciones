@@ -1,3 +1,4 @@
+import { exigirAccesoCompleto } from "@/lib/accesoTrack";
 import Link from "next/link";
 import { MultiSelectFilter } from "@/components/MultiSelectFilter";
 import { createClient } from "@/lib/supabase/server";
@@ -85,6 +86,7 @@ export default async function BandejaPage({
 }: {
   searchParams: Promise<{ ejecutivo?: string | string[]; estatus?: string | string[]; atd?: string | string[]; q?: string; grupo?: string; motivo?: string }>;
 }) {
+  await exigirAccesoCompleto();
   const { ejecutivo, estatus, atd, q, grupo, motivo } = await searchParams;
   const supabase = await createClient();
   const { filtro: ejecutivoRaw, enUrl: ejecutivoEnUrl } = ejecutivosTrack(ejecutivo);

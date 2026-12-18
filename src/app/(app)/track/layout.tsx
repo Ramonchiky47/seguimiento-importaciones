@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getMyPermissions } from "@/lib/permissions";
 import { TrackTabs } from "@/components/TrackTabs";
+import { accesoCompletoTrack } from "@/lib/accesoTrack";
 import { OperacionDetalleModal } from "@/components/OperacionDetalleModal";
 import { createClient } from "@/lib/supabase/server";
 
@@ -17,6 +18,7 @@ export default async function TrackLayout({ children }: { children: React.ReactN
     supabase.rpc("track_clientes_permitidos"),
     supabase.rpc("puedo_asignar_ejecutivo"),
   ]);
+  const completo = await accesoCompletoTrack();
   const clientesAsignados = restringido === true ? ((permitidos ?? []) as unknown[]).length : 0;
 
   return (
@@ -33,7 +35,7 @@ export default async function TrackLayout({ children }: { children: React.ReactN
             </p>
           )}
           <div className="mt-2">
-            <TrackTabs asignaEjecutivos={asignaEjecutivos === true} />
+            <TrackTabs asignaEjecutivos={asignaEjecutivos === true} completo={completo} />
           </div>
         </div>
       </header>

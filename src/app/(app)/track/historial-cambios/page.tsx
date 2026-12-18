@@ -1,3 +1,4 @@
+import { exigirAccesoCompleto } from "@/lib/accesoTrack";
 import { createClient } from "@/lib/supabase/server";
 import { obtenerUsuario } from "@/lib/permissions";
 import { HistorialCambios } from "./HistorialCambios";
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 // Historial de cambios: solicitudes de cambio a la app, priorizadas, con su historial
 // de modificaciones y conversación por usuario.
 export default async function HistorialCambiosPage() {
+  await exigirAccesoCompleto();
   const supabase = await createClient();
   const [{ data, error }, usuario] = await Promise.all([supabase.rpc("sc_lista"), obtenerUsuario()]);
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });

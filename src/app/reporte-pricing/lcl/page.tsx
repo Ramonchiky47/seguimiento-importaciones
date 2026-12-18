@@ -30,7 +30,8 @@ const t = (s: string | null) => {
 
 export default async function ReporteLclPage({ searchParams }: { searchParams: Promise<{ desde?: string; hasta?: string }> }) {
   const permisos = await getMyPermissions();
-  if (!permisos.es_admin && !permisos.puede_pricing) redirect("/inicio");
+  // También Operaciones: los abre desde Track › Reportes (18 dic 2026).
+  if (!permisos.es_admin && !permisos.puede_pricing && !permisos.puede_operaciones) redirect("/inicio");
   const sp = await searchParams;
   const hoy = new Date();
   let desde = valida(sp.desde) ?? `${hoy.getFullYear()}-01-01`;

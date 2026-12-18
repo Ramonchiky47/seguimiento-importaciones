@@ -41,16 +41,25 @@ const AVANCES = { label: "Avances de descarga", tabs: [{ href: "/track/avances",
 
 const HISTORIAL = { label: "Historial de cambios", tabs: [{ href: "/track/historial-cambios", label: "Historial de cambios" }] };
 
+const REPORTES = { label: "Reportes", tabs: [{ href: "/track/reportes", label: "Reportes" }] };
+
+// Ramón (18 dic 2026): sin acceso completo solo se ven estas pestañas (Propuestas e Historial se ocultan).
+const VISIBLES = new Set(["/track/mi-dia", "/track/bitacora", "/track/aplicaciones"]);
+
 const enTab = (pathname: string, t: Tab) => pathname === t.href || pathname.startsWith(`${t.href}/`);
 
-export function TrackTabs({ asignaEjecutivos = false }: { asignaEjecutivos?: boolean }) {
+export function TrackTabs({ asignaEjecutivos = false, completo = false }: { asignaEjecutivos?: boolean; completo?: boolean }) {
   const pathname = usePathname();
   // "Asignar ejecutivos": administradores y asignadores (Adriana, Jair); grupo aparte.
+  const base = completo
+    ? GRUPOS
+    : GRUPOS.map((g) => ({ ...g, tabs: g.tabs.filter((t) => VISIBLES.has(t.href)) })).filter((g) => g.tabs.length > 0);
   const grupos = [
-    ...GRUPOS,
+    ...base,
     ...(asignaEjecutivos ? [{ label: "Asignar ejecutivos", tabs: [{ href: "/track/asignar-ejecutivos", label: "Asignar ejecutivos" }] }] : []),
     AVANCES,
-    HISTORIAL,
+    ...(completo ? [HISTORIAL] : []),
+    REPORTES,
   ];
   const activo = grupos.find((g) => g.tabs.some((t) => enTab(pathname, t)));
   const [abierto, setAbierto] = useState<string | null>(null);

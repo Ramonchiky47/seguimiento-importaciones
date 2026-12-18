@@ -1,3 +1,4 @@
+import { exigirAccesoCompleto } from "@/lib/accesoTrack";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { fechaCorta } from "@/lib/track";
@@ -109,6 +110,7 @@ function combinar(base: Reporte | null, nuevas: Reporte[]): Reporte | null {
 const TH = "px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400";
 
 export default async function ReporteNavierasPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
+  await exigirAccesoCompleto();
   const { id } = await searchParams;
   const supabase = await createClient();
   const { data: corridas } = await supabase

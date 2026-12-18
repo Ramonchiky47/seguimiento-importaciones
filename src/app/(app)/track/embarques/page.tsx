@@ -1,3 +1,4 @@
+import { exigirAccesoCompleto } from "@/lib/accesoTrack";
 import Link from "next/link";
 import { MultiSelectFilter } from "@/components/MultiSelectFilter";
 import { createClient } from "@/lib/supabase/server";
@@ -58,6 +59,7 @@ export default async function EmbarquesPage({
 }: {
   searchParams: Promise<{ q?: string; etapa?: string; ejecutivo?: string | string[]; estatus?: string | string[]; atd?: string | string[]; page?: string; volver?: string; ver?: string }>;
 }) {
+  await exigirAccesoCompleto();
   const { q, etapa, ejecutivo, estatus, atd, page, volver, ver } = await searchParams;
   const verActivo = ver && VER_EMBARQUES[ver] ? ver : null;
   const etapaActiva = etapa && ETAPAS.includes(etapa) ? etapa : null;

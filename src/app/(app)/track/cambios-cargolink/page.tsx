@@ -1,3 +1,4 @@
+import { exigirAccesoCompleto } from "@/lib/accesoTrack";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { AbrirOperacionBoton } from "@/components/OperacionDetalleModal";
@@ -55,6 +56,7 @@ export default async function CambiosCargolinkPage({
 }: {
   searchParams: Promise<{ q?: string; desde?: string; hasta?: string; page?: string }>;
 }) {
+  await exigirAccesoCompleto();
   const { q, desde, hasta, page } = await searchParams;
   const currentPage = Math.max(1, Number(page) || 1);
   const from = (currentPage - 1) * PAGE_SIZE;

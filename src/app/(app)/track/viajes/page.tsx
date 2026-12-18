@@ -1,3 +1,4 @@
+import { exigirAccesoCompleto } from "@/lib/accesoTrack";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { MultiSelectFilter } from "@/components/MultiSelectFilter";
@@ -24,6 +25,7 @@ export default async function ViajesPage({
 }: {
   searchParams: Promise<{ ejecutivo?: string | string[]; estatus?: string | string[]; atd?: string | string[]; buque?: string; viaje?: string }>;
 }) {
+  await exigirAccesoCompleto();
   const { ejecutivo, estatus, atd, buque, viaje } = await searchParams;
   // ?buque=&viaje= (desde el detalle de un booking): solo ese viaje, de todos los ejecutivos.
   const soloViaje = buque && viaje ? { buque: buque.trim().toUpperCase(), viaje: viaje.trim().toUpperCase() } : null;

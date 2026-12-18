@@ -1,3 +1,4 @@
+import { exigirAccesoCompleto } from "@/lib/accesoTrack";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { fechaCorta } from "@/lib/track";
@@ -143,6 +144,7 @@ function filas(c: Correo, b: Booking | undefined) {
 }
 
 export default async function InfoCorreosPage() {
+  await exigirAccesoCompleto();
   const supabase = await createClient();
   const permisos = await getMyPermissions();
   // Por ahora solo FCL: los LCL van con coloader y la naviera no los reconoce.
