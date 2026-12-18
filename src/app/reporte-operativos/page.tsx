@@ -727,30 +727,6 @@ export default async function ReporteOperativosPage({
           </div>
         </Seccion>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <Seccion titulo="De qué ya se pueden despreocupar">
-            <ul className="list-disc space-y-1.5 rounded-xl border border-emerald-200 bg-emerald-50/60 p-5 pl-9 text-xs leading-relaxed dark:border-emerald-900 dark:bg-emerald-950/30">
-              <li>Rastreo con las navieras: lunes a viernes 9:00 y 15:00, con ETA, ATA, zarpe, transbordos y regreso de vacío.</li>
-              <li>Cierre de la salida (ATD) y del aviso de zarpe en cuanto el buque zarpa.</li>
-              <li>Cierre de la ETA cuando ya hay ATA (con la ETA capturada o, si no hay, con la ATA).</li>
-              <li>Cierre de la ATA confirmada por la naviera (con días libres capturados) y del transbordo cuando la naviera reporta viaje directo.</li>
-              <li>Cierre del regreso de vacío con la fecha ya capturada.</li>
-              <li>Lectura de correos 3 veces al día: ATD, ETA, MBL, HBL, contenedores y días libres solo donde Cargolink está vacío.</li>
-              <li>Aviso de arribo ya enviado por correo y desconsolidación liberada: se marcan solos.</li>
-              <li>Correo de tareas a cada operativo a las 9:30 y reporte de operaciones a Dirección a las 8:45.</li>
-            </ul>
-          </Seccion>
-          <Seccion titulo="Lo que no conviene automatizar">
-            <ul className="list-disc space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/60 p-5 pl-9 text-xs leading-relaxed dark:border-amber-900 dark:bg-amber-950/30">
-              <li>Alta del booking (registraBooking): define cliente, servicio y tarifa; un error se propaga a todo.</li>
-              <li>Días libres sin correo o naviera que los respalde: se negocian caso por caso y un dato falso cuesta demoras.</li>
-              <li>Avisos al cliente (arribo, ATA): el sistema solo los cierra cuando AV2 ya los envió; no escribe al cliente.</li>
-              <li>Telex y revalidación: dependen de pagos y liberaciones; el correo a veces dice «en espera», no «liberado».</li>
-              <li>Facturación, manifiesto, seguro y mercancía: requieren documentos y criterio del operativo.</li>
-              <li>Cambios de naviera, buque o ETA que contradicen lo capturado: se avisan, no se sobrescriben.</li>
-            </ul>
-          </Seccion>
-        </div>
 
         <Seccion
           titulo="Cartera de cada operativo"
