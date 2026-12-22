@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loginCargolink, type CargolinkBooking } from "@/lib/cargolink";
-import { ETAPAS_CARGOLINK } from "@/lib/etapasCargolink";
+import { ETAPAS_CARGOLINK, type AccionEtapa } from "@/lib/etapasCargolink";
 import {
   guardarEtapaEnCargolink,
   guardarTransbordosEnCargolink,
@@ -66,11 +66,15 @@ export async function guardarEtapaCon(
   valores: Record<string, string>,
   // soloVacios: solo llena lo que en Cargolink está vacío y nunca libera una etapa
   // finalizada (datos de correos). fuente: de dónde salió el dato, para la bitácora.
-  opciones: { soloVacios?: boolean; fuente?: string } = {},
+  // conservarFinalizada: si la etapa estaba finalizada y hubo que liberarla para corregir
+  // la fecha, se vuelve a dejar finalizada (22 dic 2026: el sistema dejaba en edición
+  // ETA/ATA que el operativo ya había cerrado y tenía que volver a finalizarlas).
+  opciones: { soloVacios?: boolean; fuente?: string; conservarFinalizada?: boolean } = {},
 ): Promise<ResultadoEtapa> {
   const etapa = ETAPAS_CARGOLINK[etapaKey];
-  const accion = etapa?.acciones.find((a) => a.status === status);
-  if (!etapa || !accion) return { ok: false, mensaje: "Etapa o acción no válida." };
+  const accionPedida = etapa?.acciones.find((a) => a.status === status);
+  if (!etapa || !accionPedida) return { ok: false, mensaje: "Etapa o acción no válida." };
+  let accion: AccionEtapa = accionPedida;
 
   const { supabase } = esc;
   const { data: op } = await supabase
@@ -177,6 +181,10 @@ export async function guardarEtapaCon(
         const msg = `${etapa.label}: no se pudo liberar la etapa finalizada en Cargolink.`;
         await bitacora(false, msg, cambios);
         return { ok: false, mensaje: msg };
+      }
+      if (opciones.conservarFinalizada) {
+        const fin = etapa.acciones.find((a) => a.status === "FINALIZADO");
+        if (fin) accion = fin;
       }
     }
     if (booking[etapa.mov] === "FINALIZADO") {

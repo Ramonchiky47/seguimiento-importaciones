@@ -146,7 +146,8 @@ async function vaciosDeNaviera(supabase: ReturnType<typeof createAdminClient>, e
 function aplicar(p: Propuesta): Promise<ResultadoEtapa> {
   const esc = { supabase: createAdminClient(), ...SISTEMA };
   // "Fuente: " para que la bitácora lo muestre en "Origen del cambio".
-  const op = { fuente: `Fuente: ${FUENTE[p.tipo] ?? "propuesta automática de Track"}` };
+  // Si la etapa ya estaba finalizada, se corrige la fecha y se vuelve a finalizar.
+  const op = { fuente: `Fuente: ${FUENTE[p.tipo] ?? "propuesta automática de Track"}`, conservarFinalizada: true };
   // Igual que "Revisar y confirmar" en la pantalla.
   // Solo si el ATD sigue vacío en Cargolink; nunca libera una etapa finalizada.
   // Regreso de vacío (FCL): solo si está vacío en Cargolink; nunca libera ni finaliza.
