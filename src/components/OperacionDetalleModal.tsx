@@ -115,6 +115,7 @@ const DETALLE_ETAPA: Record<string, { campos: [string, string][]; editar?: strin
       ["Peligroso", "peligroso"],
       ["IMO / UN", "imo"],
     ],
+    editar: "mercancia",
   },
   seguro: {
     campos: [

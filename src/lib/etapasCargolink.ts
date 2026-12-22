@@ -30,7 +30,7 @@ export type CampoEtapa = {
   grupo?: string;
   // "origen" = el valor vive en el registro de origen (consultaOrigen), no en
   // el booking.
-  fuente?: "origen";
+  fuente?: "origen" | "carga"; // carga: se guarda en la fila de la tabla de carga
 };
 
 export type AccionEtapa = {
@@ -50,7 +50,7 @@ export type EtapaCargolink = {
   // y luego registraSeguro, como la pantalla de Cargolink).
   fn2?: string;
   // Origen: se guarda con registraOrigen mandando {alta: origen, booking}.
-  guardado?: "origen";
+  guardado?: "origen" | "carga";
   campos: CampoEtapa[];
   acciones: AccionEtapa[];
   // Etapa de filas (Transbordo): columnas de cada fila; se guarda con su
@@ -87,7 +87,27 @@ export function instruccionesRevalidacionPorDefecto(lang: string, diasDemora: st
     : `* Instrucción BL: Original \n *Forma de pago: Contado \n *Garantía: Deposito 1,000 usd por contenedor \n *Días libres de demoras: ${dias} días.`;
 }
 
+const EMBALAJES = ["CAJAS", "PALLETS", "TARIMAS", "CRATES", "ATADOS", "BIDONES", "TOTES", "BULTOS", "OTRO"].map((v) => ({ valor: v, label: v }));
+
 export const ETAPAS_CARGOLINK: Record<string, EtapaCargolink> = {
+  // Detalle de mercancía (22 dic 2026): como la pantalla de Cargolink, registraDetalleMercancia con
+  // {alta: filas de carga, booking}. No se llama registraBooking. Embalaje y total van en la fila de
+  // carga (solo si hay una); en FCL el embalaje es el tipo de contenedor y no se cambia desde aquí.
+  mercancia: {
+    key: "mercancia",
+    label: "Detalle de mercancía",
+    fn: "registraDetalleMercancia",
+    desdeEtapa: "DETALLEMERC",
+    mov: "his_mov_mercancia",
+    guardado: "carga",
+    campos: [
+      { key: "mercancia", label: "Mercancía", tipo: "text", requerido: true, actual: "datos.mercancia" },
+      { key: "peligroso", label: "Peligroso", tipo: "select", requerido: false, actual: "datos.peligroso", opciones: [{ valor: "NO", label: "NO" }, { valor: "SI", label: "SI" }] },
+      { key: "tipo_embalaje", label: "Embalaje (LCL)", tipo: "select", requerido: false, actual: "datos.tipo_embalaje", opciones: EMBALAJES, fuente: "carga" },
+      { key: "totalEmbalaje", label: "Total de embalajes", tipo: "number", requerido: false, actual: "datos.totalEmbalaje", fuente: "carga" },
+    ],
+    acciones: [GUARDAR, FINALIZAR, NO_APLICA],
+  },
   atd: {
     key: "atd",
     label: "ATD",

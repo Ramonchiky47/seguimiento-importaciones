@@ -11,6 +11,7 @@ import {
   liberarEtapaEnCargolink,
   mapOperacionMaritima,
   type FilaTransbordo,
+  leerCarga,
 } from "@/lib/operacionesMaritima";
 
 // Escritura en Cargolink compartida por las acciones de la app (con el permiso
@@ -136,6 +137,8 @@ export async function guardarEtapaCon(
     // Origen: sus datos viven en el registro de origen (consultaOrigen).
     const esOrigen = etapa.guardado === "origen";
     const origen = esOrigen ? await leerOrigen(session, idBooking) : {};
+    const esCarga = etapa.guardado === "carga";
+    const filasCarga = esCarga ? await leerCarga(session, idBooking) : [];
     valoresAntes = camposEtapa({ ...booking, ...origen });
     estatusAntes = (booking[etapa.mov] as string | undefined) || "SIN_COMENZAR";
     let liberada = false;
@@ -225,7 +228,24 @@ export async function guardarEtapaCon(
       notificarCorresponsal: false,
     };
     // Origen manda {alta: origen, booking} como su pantalla en Cargolink.
-    const cuerpo = esOrigen ? ({ alta: { ...origen, ...cambiosOrigen }, booking: payload } as unknown as CargolinkBooking) : payload;
+    // Detalle de mercancía: {alta: filas de carga, booking}; embalaje y total en la única fila.
+    const cambiosCarga = Object.entries(cambios).filter(([k]) => etapa.campos.find((c) => c.key === k)?.fuente === "carga");
+    if (esCarga && cambiosCarga.length > 0 && filasCarga.length > 1) {
+      const msg = `${etapa.label}: el booking tiene ${filasCarga.length} renglones de carga; el embalaje se corrige en Cargolink.`;
+      await bitacora(false, msg, cambios);
+      return { ok: false, mensaje: msg };
+    }
+    const altaCarga = (filasCarga.length ? filasCarga : [{}]).map((f, i) => {
+      if (i > 0) return f;
+      const fila = { ...f };
+      for (const [k, v] of cambiosCarga) fila[k === "totalEmbalaje" ? "no_embalaje" : k] = v;
+      return fila;
+    });
+    const cuerpo = esOrigen
+      ? ({ alta: { ...origen, ...cambiosOrigen }, booking: payload } as unknown as CargolinkBooking)
+      : esCarga
+        ? ({ alta: altaCarga, booking: payload } as unknown as CargolinkBooking)
+        : payload;
     let respuesta = await guardarEtapaEnCargolink(session, etapa.fn, accion.status, cuerpo);
     // Seguro: Cargolink guarda primero la etapa y luego los datos del seguro.
     if (etapa.fn2 && respuesta.status_conexion === "OK") {

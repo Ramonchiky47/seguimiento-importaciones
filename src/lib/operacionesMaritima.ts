@@ -304,6 +304,15 @@ export async function leerCatalogosSeguro(session: CargolinkSession): Promise<{
 
 // Registro de origen del booking (consultaOrigen): contacto, fecha estimada de
 // salida, número de control (MBL), control entre agentes (HBL), viaje.
+// Filas de la tabla de carga del booking (Detalle de mercancía en Cargolink).
+export async function leerCarga(session: CargolinkSession, idBooking: number): Promise<Record<string, unknown>[]> {
+  const url = `${BASE_URL}/ws/cliente_conexion.php?token=${session.token}&cat=api&fn=consultaBookingCarga&booking=${idBooking}`;
+  const res = await fetch(url, { headers: { Cookie: session.cookie } });
+  if (!res.ok) throw new Error(`Cargolink respondió con error ${res.status} al leer la carga.`);
+  const data = await res.json();
+  return (data?.valores ?? []) as Record<string, unknown>[];
+}
+
 export async function leerOrigen(session: CargolinkSession, idBooking: number): Promise<Record<string, unknown>> {
   const url = `${BASE_URL}/ws/cliente_conexion.php?token=${session.token}&cat=api&fn=consultaOrigen&booking=${idBooking}`;
   const res = await fetch(url, { headers: { Cookie: session.cookie } });
