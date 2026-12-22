@@ -7,7 +7,7 @@ import { ESTADOS, explicarPropuestaDias, fechaCorta, hoyMexico, type EstadoHito,
 import { NavieraDialog } from "@/components/NavieraDialog";
 import { type Evidencia } from "@/components/VerCorreo";
 import { PropuestoCelda } from "@/components/PropuestoCelda";
-import { CapturaArribo, CapturaTransito, VentanaCaptura, resumenGrupo, semaforo } from "@/components/CapturaGrupo";
+import { CapturaArribo, CapturaTransito, VentanaCaptura, marcarDesconsolidacion, resumenGrupo, semaforo } from "@/components/CapturaGrupo";
 import { cargolinkDeHito, propuestosPorHito, type NavieraPropuesto } from "@/lib/propuestoHito";
 import { ResumenComercialDialog } from "@/components/ResumenComercialDialog";
 import { ResumenOperacionDialog } from "@/components/ResumenOperacionDialog";
@@ -775,10 +775,19 @@ export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean })
                                 </td>
                                 <td className="whitespace-nowrap px-4 py-1">
                                   <span className="flex items-center gap-2">
+                                    {h.orden === ORDEN_DESCONSOLIDACION ? (
+                                      <span
+                                        title="No es etapa de Cargolink: se registra en Track"
+                                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${h.hecho ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300" : "text-slate-500 ring-1 ring-slate-200 dark:ring-slate-700"}`}
+                                      >
+                                        {h.hecho ? "Registrada en Track" : "Pendiente · Track"}
+                                      </span>
+                                    ) : (
                                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${estEtapa?.clase ?? "text-slate-500 ring-1 ring-slate-200 dark:ring-slate-700"}`}>
                                       {estEtapa?.label ?? "Sin comenzar"}
                                     </span>
-                                    {editable && (
+                                    )}
+                                    {(editable || (puedeEditar && h.orden === ORDEN_DESCONSOLIDACION)) && (
                                       <button
                                         type="button"
                                         onClick={() => {
@@ -794,6 +803,24 @@ export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean })
                                   </span>
                                 </td>
                               </tr>
+                              {editando === h.orden && h.orden === ORDEN_DESCONSOLIDACION && op && (
+                                <tr>
+                                  <td colSpan={6} className="bg-slate-50 px-4 py-3 dark:bg-slate-800/50">
+                                    <EditorDesconsolidacion
+                                      idBooking={idBooking}
+                                      noBooking={String(op.no_booking ?? "")}
+                                      actual={h.fecha_hecho}
+                                      minimo={ataReal(op.ata)}
+                                      onGuardado={(mensaje) => {
+                                        huboCambios.current = true;
+                                        setEditando(null);
+                                        setAviso(mensaje);
+                                        cargar(idBooking);
+                                      }}
+                                    />
+                                  </td>
+                                </tr>
+                              )}
                               {editando === h.orden && etapa && op && (
                                 <tr>
                                   <td colSpan={6} className="bg-slate-50 px-4 py-3 dark:bg-slate-800/50">
@@ -932,6 +959,65 @@ type CorreoBooking = {
   fecha_correo: string | null;
   datos: { evidencia?: Evidencia; atd_iso?: string | null; eta_iso?: string | null; mbl?: string | null; hbl?: string | null } | null;
 };
+
+// Hito 12: desconsolidación (solo LCLI). No existe en Cargolink; se guarda en Track como
+// estatus del coloader "disponible" con su fecha (Ramón, 22 dic 2026: editar desde el detalle).
+const ORDEN_DESCONSOLIDACION = 12;
+
+function EditorDesconsolidacion({
+  idBooking,
+  noBooking,
+  actual,
+  minimo,
+  onGuardado,
+}: {
+  idBooking: number;
+  noBooking: string;
+  actual: string | null;
+  minimo: string | null;
+  onGuardado: (mensaje: string) => void;
+}) {
+  const hoy = hoyMexico();
+  const [fecha, setFecha] = useState((actual ?? "").slice(0, 10) || hoy);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const guardar = async () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return setError("Escribe una fecha válida.");
+    if (fecha > hoy) return setError("La fecha no puede ser futura.");
+    if (minimo && fecha < minimo) return setError(`La fecha no puede ser anterior al arribo (${fechaCorta(minimo)}).`);
+    setGuardando(true);
+    setError(null);
+    const r = await marcarDesconsolidacion(idBooking, fecha);
+    setGuardando(false);
+    if (!r.ok) return setError(r.mensaje);
+    onGuardado(`Desconsolidación registrada el ${fechaCorta(fecha)} · ${noBooking} (en Track; Cargolink no tiene esta etapa).`);
+  };
+  return (
+    <div className="flex flex-wrap items-end gap-3 text-sm">
+      <label className="grid gap-1">
+        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Fecha de desconsolidación (mercancía disponible en almacén)</span>
+        <input
+          type="date"
+          value={fecha}
+          max={hoy}
+          min={minimo ?? undefined}
+          onChange={(e) => setFecha(e.target.value)}
+          className="rounded-md border border-slate-300 bg-white px-2 py-1 dark:border-slate-600 dark:bg-slate-900"
+        />
+      </label>
+      <button
+        type="button"
+        onClick={guardar}
+        disabled={guardando}
+        className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900"
+      >
+        {guardando ? "Guardando…" : "Guardar"}
+      </button>
+      <span className="text-xs text-slate-500 dark:text-slate-400">Se guarda en Track; no se notifica al cliente.</span>
+      {error && <p className="w-full text-xs font-medium text-red-700 dark:text-red-400">{error}</p>}
+    </div>
+  );
+}
 
 export function abrirOperacion(idBooking: number) {
   window.dispatchEvent(new CustomEvent(EVENTO_ABRIR_OPERACION, { detail: idBooking }));
