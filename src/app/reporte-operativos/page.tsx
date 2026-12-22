@@ -215,7 +215,7 @@ export default async function ReporteOperativosPage({
   const est = dataEst as DatosEstatus;
   const estatus = est.estatus.filter((e) => e.vigentes > 0);
   const maxDia = Math.max(1, ...estatus.flatMap((e) => e.por_dia.map((p) => p.n)));
-  const ayer = est.dias[est.dias.length - 1];
+  const hoyAct = est.dias[est.dias.length - 1];
   const diasSinCaptura = (e: Estatus) => (e.ultima_captura ? est.dias.filter((x) => x > e.ultima_captura!).length : est.dias.length);
   const r = d.resumen;
   const filtros = [
@@ -441,7 +441,7 @@ export default async function ReporteOperativosPage({
 
         <Seccion
           titulo="Actividad de captura · últimos 10 días hábiles"
-          nota={`Etapas que el operativo movió en Cargolink cada día (directo o desde Track); no cuenta lo que hizo el sistema. Entre paréntesis, cuántos embarques distintos tocó. Llega hasta el ${corta(ayer)}: Cargolink se concilia cada noche.`}
+          nota={`Etapas que el operativo movió en Cargolink cada día (directo o desde Track); no cuenta lo que hizo el sistema. Entre paréntesis, cuántos embarques distintos tocó. Incluye hoy (${corta(hoyAct)}), parcial: se actualiza con cada sincronización con Cargolink (8, 11 y 15 h).`}
         >
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <table className="w-full text-xs">
