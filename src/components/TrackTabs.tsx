@@ -20,6 +20,8 @@ const GRUPOS: { label: string; tabs: Tab[] }[] = [
       { href: "/track/navieras", label: "Por naviera" },
     ],
   },
+  // Ramón (22 dic 2026): entre Operación y Cambios realizados; la ven todos (cada operativo solo lo suyo).
+  { label: "Pendientes atrasados", tabs: [{ href: "/track/pendientes-atrasados", label: "Pendientes atrasados" }] },
   {
     label: "Propuestas a revisar",
     tabs: [
@@ -44,7 +46,7 @@ const HISTORIAL = { label: "Historial de cambios", tabs: [{ href: "/track/histor
 const REPORTES = { label: "Reportes", tabs: [{ href: "/track/reportes", label: "Reportes" }] };
 
 // Ramón (18 dic 2026): sin acceso completo solo se ven estas pestañas (Propuestas e Historial se ocultan).
-const VISIBLES = new Set(["/track/mi-dia", "/track/bitacora", "/track/aplicaciones"]);
+const VISIBLES = new Set(["/track/mi-dia", "/track/pendientes-atrasados", "/track/bitacora", "/track/aplicaciones"]);
 
 const enTab = (pathname: string, t: Tab) => pathname === t.href || pathname.startsWith(`${t.href}/`);
 

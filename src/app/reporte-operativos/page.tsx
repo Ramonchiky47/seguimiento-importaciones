@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { BotonImprimir } from "../reporte-pricing/teu/BotonImprimir";
 import { OperacionDetalleModal } from "@/components/OperacionDetalleModal";
 import { createClient } from "@/lib/supabase/server";
-import { TablaVencidas } from "./TablaVencidas";
+import { RetrasosOperativos } from "@/components/RetrasosOperativos";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -563,50 +563,7 @@ export default async function ReporteOperativosPage({
           titulo="Retrasos para revisar con cada operativo"
           nota="Tareas vencidas hoy, de la más antigua a la más reciente, con preguntas concretas para la junta. Los críticos (telex o revalidación con el buque arribado) generan demoras."
         >
-          <div className="grid gap-3 md:grid-cols-2">
-            {ops
-              .filter((o) => d.atrasos.some((a) => a.ej === o.ej))
-              .sort((a, b) => d.atrasos.filter((x) => x.ej === b.ej).length - d.atrasos.filter((x) => x.ej === a.ej).length)
-              .map((o) => {
-                const suyos = d.atrasos.filter((a) => a.ej === o.ej);
-                const p = d.puntualidad.find((x) => x.ej === o.ej);
-                const hitoPeor = p?.por_hito[0];
-                const preguntas = [
-                  ...suyos.slice(0, 3).map((a) => `¿Por qué ${a.no_booking} (${titulo(a.cliente)}) lleva ${a.dias} días sin ${a.hito.toLowerCase()}?`),
-                  hitoPeor && `En el periodo se atrasó ${hitoPeor.tarde + hitoPeor.vencido} veces en ${hitoPeor.hito.toLowerCase()}: ¿qué le falta para cerrarlo a tiempo?`,
-                  o.criticos > 0 && `Tiene ${o.criticos} contenedores arribados con telex o revalidación pendiente: ¿quién está pagando las demoras?`,
-                  o.sin_dias > 0 && `${o.sin_dias} embarques arribaron sin días libres capturados: ¿cómo sabe cuándo empiezan las demoras?`,
-                ].filter(Boolean) as string[];
-                return (
-                  <article key={o.ej} className="break-inside-avoid space-y-2 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="text-sm font-bold">{titulo(o.ej)}</h3>
-                      <span className="text-xs font-semibold text-red-700">
-                        {suyos.length} vencidas{p ? ` · ${pct(p.a_tiempo, p.total)}% a tiempo` : ""}
-                      </span>
-                    </div>
-                    <TablaVencidas
-                      filas={suyos.map((a) => ({
-                        id: a.id_booking,
-                        booking: a.no_booking,
-                        cliente: titulo(a.cliente),
-                        tarea: a.hito,
-                        compromiso: fechaLarga(a.fecha_plan),
-                        dias: a.dias,
-                      }))}
-                    />
-                    <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
-                      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Preguntas para la junta</p>
-                      <ul className="list-disc space-y-0.5 pl-4 text-xs text-slate-700 dark:text-slate-300">
-                        {preguntas.map((q) => (
-                          <li key={q}>{q}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  </article>
-                );
-              })}
-          </div>
+          <RetrasosOperativos ops={ops} atrasos={d.atrasos} puntualidad={d.puntualidad} />
         </Seccion>
 
         <Seccion titulo="Comparativo por operativo" nota="Carga = tareas vencidas o de hoy por cada 10 embarques vigentes. Movimientos = cambios de etapa en Cargolink en el periodo.">
