@@ -96,7 +96,9 @@ export const ESTATUS_BOOKING = [
   { label: "Finalizado", codigo: "2" },
   { label: "Cancelado", codigo: "0" },
 ] as const;
-export const ESTATUS_OPCIONES: string[] = ESTATUS_BOOKING.map((e) => e.label);
+// Ramón (22 dic 2026): en la app no deben aparecer los cancelados ni los eliminados en Cargolink
+// (la sincronización marca los eliminados como cancelados). "Cancelado" ya no se puede elegir.
+export const ESTATUS_OPCIONES: string[] = ESTATUS_BOOKING.filter((e) => e.codigo !== "0").map((e) => e.label);
 const ESTATUS_POR_DEFECTO = ["Vigente", "Finalizado"];
 export const ESTATUS_TRACK = ["Vigente"];
 
@@ -106,7 +108,7 @@ export function estatusBooking(
 ): {
   // Estatus marcados (para las casillas).
   seleccion: string[];
-  // status_booking a filtrar; null = todos.
+  // status_booking a filtrar (nunca incluye 0 = cancelado).
   codigos: string[] | null;
   // Valores a conservar en los enlaces (vacío = el default).
   enUrl: string[];
@@ -114,10 +116,8 @@ export function estatusBooking(
   const raw = param ? (Array.isArray(param) ? param : [param]) : [];
   const validos = ESTATUS_OPCIONES.filter((o) => raw.includes(o));
   const seleccion = validos.length > 0 ? validos : porDefecto;
-  const codigos =
-    seleccion.length === ESTATUS_BOOKING.length
-      ? null
-      : ESTATUS_BOOKING.filter((e) => seleccion.includes(e.label)).map((e) => e.codigo);
+  // Siempre la lista explícita (nunca "todos"), para que los cancelados no entren.
+  const codigos: string[] = ESTATUS_BOOKING.filter((e) => e.codigo !== "0" && seleccion.includes(e.label)).map((e) => e.codigo);
   return { seleccion, codigos, enUrl: validos };
 }
 
