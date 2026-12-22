@@ -6,6 +6,9 @@ import { redirect } from "next/navigation";
 import { accesoReporteDirectivo } from "@/lib/accesoTrack";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BotonImprimir } from "../reporte-pricing/teu/BotonImprimir";
+import { OperacionDetalleModal } from "@/components/OperacionDetalleModal";
+import { createClient } from "@/lib/supabase/server";
+import { TablaVencidas } from "./TablaVencidas";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -45,7 +48,7 @@ type Puntualidad = {
   prom_tarde: number;
   por_hito: { hito: string; tarde: number; vencido: number }[];
 };
-type Atraso = { ej: string; no_booking: string; cliente: string | null; hito: string; fecha_plan: string; dias: number; regla: string | null; eta: string | null; ata: string | null };
+type Atraso = { ej: string; id_booking: number; no_booking: string; cliente: string | null; hito: string; fecha_plan: string; dias: number; regla: string | null; eta: string | null; ata: string | null };
 type Estatus = {
   ej: string;
   vigentes: number;
@@ -178,6 +181,8 @@ export default async function ReporteOperativosPage({
   searchParams: Promise<{ desde?: string; hasta?: string; operativo?: string; cliente?: string; servicio?: string; periodo?: string }>;
 }) {
   if (!(await accesoReporteDirectivo())) redirect("/track/mi-dia");
+  // Para corregir desde aquí: misma ventana de detalle y mismo permiso de edición que Track.
+  const { data: puedeEditarCargolink } = await (await createClient()).rpc("puedo_editar_cargolink");
   const sp = await searchParams;
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
   const hace30 = new Date(Date.parse(hoy) - 30 * 86400000).toISOString().slice(0, 10);
@@ -580,29 +585,16 @@ export default async function ReporteOperativosPage({
                         {suyos.length} vencidas{p ? ` · ${pct(p.a_tiempo, p.total)}% a tiempo` : ""}
                       </span>
                     </div>
-                    <table className="w-full text-[11px]">
-                      <thead className="text-left text-slate-500">
-                        <tr>
-                          <th className="py-1 pr-2">Booking</th>
-                          <th className="py-1 pr-2">Cliente</th>
-                          <th className="py-1 pr-2">Tarea</th>
-                          <th className="py-1 pr-2">Compromiso</th>
-                          <th className="py-1 text-right">Días</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {suyos.slice(0, 10).map((a) => (
-                          <tr key={`${a.no_booking}-${a.hito}`} className="border-t border-slate-100 dark:border-slate-800">
-                            <td className="py-1 pr-2 font-mono font-semibold">{a.no_booking}</td>
-                            <td className="max-w-40 truncate py-1 pr-2">{titulo(a.cliente)}</td>
-                            <td className="py-1 pr-2">{a.hito}</td>
-                            <td className="py-1 pr-2 tabular-nums">{fechaLarga(a.fecha_plan)}</td>
-                            <td className={`py-1 text-right font-bold tabular-nums ${a.dias > 15 ? "text-red-700" : "text-amber-700"}`}>{a.dias}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {suyos.length > 10 && <p className="text-[11px] text-slate-500">y {suyos.length - 10} vencidas más</p>}
+                    <TablaVencidas
+                      filas={suyos.map((a) => ({
+                        id: a.id_booking,
+                        booking: a.no_booking,
+                        cliente: titulo(a.cliente),
+                        tarea: a.hito,
+                        compromiso: fechaLarga(a.fecha_plan),
+                        dias: a.dias,
+                      }))}
+                    />
                     <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
                       <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Preguntas para la junta</p>
                       <ul className="list-disc space-y-0.5 pl-4 text-xs text-slate-700 dark:text-slate-300">
@@ -846,6 +838,9 @@ export default async function ReporteOperativosPage({
           Generado por TrackAv2 el {fechaLarga(hoy)}. Fuente: Cargolink (Servicios marítimos de importación), rastreo de navieras y bitácoras de Track. Solo embarques FCL y LCL de importación.
         </p>
       </main>
+      <div className="print:hidden">
+        <OperacionDetalleModal puedeEditar={puedeEditarCargolink === true} />
+      </div>
     </div>
   );
 }
