@@ -88,7 +88,8 @@ export async function GET(request: Request) {
     const r = cambiosDesdeCorreo(c, op, navs.get(c.id_booking) ?? null, usadosPorOtro(c.id_booking), hoy);
     if (r.cambios.length || r.rechazos.length) plan.push({ id_booking: c.id_booking, no_booking: c.no_booking, fuente: fuenteCorreo(c), ...r });
   }
-  const EN_PAUSA = new Set(["hbl", "mbl", "rev"]);
+  // 22 dic 2026: Ramón habilitó el telex MBL/HBL desde correos (solo vacíos, sin finalizar). Revalidación sigue en pausa.
+  const EN_PAUSA = new Set(["rev"]);
   const conCambios = plan.filter((p) => p.cambios.length && (!soloBookings.size || soloBookings.has(p.no_booking)));
   if (probar) return Response.json({ ok: true, probar: true, bookings: conCambios.length, plan });
 
