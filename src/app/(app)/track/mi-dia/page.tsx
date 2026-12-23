@@ -186,7 +186,7 @@ export default async function MiDiaPage({
       ? supabase
           .from("operaciones_maritima_vista")
           .select(
-            "id_booking, no_booking, eta, ata, etd_atd, telex_house_bl, telex_master_bl, revalidacion, regreso_vacio, dias_libres_demora, fecha_estimada:datos->>fecha_estimada, his_mov_origen:datos->>his_mov_origen, his_mov_atd:datos->>his_mov_atd, his_mov_eta:datos->>his_mov_eta, his_mov_hbl_telex:datos->>his_mov_hbl_telex, his_mov_mbl_telex:datos->>his_mov_mbl_telex, his_mov_rev:datos->>his_mov_rev, his_mov_ata:datos->>his_mov_ata, his_mov_entrega_vacio:datos->>his_mov_entrega_vacio",
+            "id_booking, no_booking, eta, ata, etd_atd, telex_house_bl, telex_master_bl, revalidacion, regreso_vacio, dias_libres_demora, fecha_estimada:datos->>fecha_estimada, his_mov_origen, his_mov_atd, his_mov_eta, his_mov_hbl_telex, his_mov_mbl_telex, his_mov_rev, his_mov_ata, his_mov_entrega_vacio",
           )
           .in("id_booking", idsPend)
       : Promise.resolve({ data: [] }),

@@ -51,7 +51,7 @@ export default async function ViajesPage({
   const [{ data: navData }, { data: opsData }] = ids.length
     ? await Promise.all([
         supabase.from("tracking_naviera").select("id_booking, transbordos").eq("ok", true).in("id_booking", ids),
-        supabase.from("operaciones_maritima").select("id_booking, mov_tb:datos->>his_mov_transbordo").in("id_booking", ids),
+        supabase.from("operaciones_maritima").select("id_booking, mov_tb:his_mov_transbordo").in("id_booking", ids),
       ])
     : [{ data: [] }, { data: [] }];
   const nav = new Map(((navData ?? []) as { id_booking: number; transbordos: { lugar: string }[] | null }[]).map((x) => [x.id_booking, x.transbordos ?? []]));

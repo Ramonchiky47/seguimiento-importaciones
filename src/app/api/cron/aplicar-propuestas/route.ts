@@ -111,7 +111,7 @@ async function vaciosDeNaviera(supabase: ReturnType<typeof createAdminClient>, e
   for (let desde = 0; ; desde += 1000) {
     let q = supabase
       .from("operaciones_maritima")
-      .select("id_booking, no_booking, ata, mov:datos->>his_mov_entrega_vacio")
+      .select("id_booking, no_booking, ata, mov:his_mov_entrega_vacio")
       .like("no_booking", "%FCL%")
       .is("regreso_vacio", null)
       .not("ata", "is", null)

@@ -46,7 +46,7 @@ export async function GET(request: Request) {
       supabase
         .from("operaciones_maritima")
         .select(
-          "id_booking, fecha, etd_atd, eta, mbl, buque:datos->>buque, no_viaje:datos->>no_viaje, hbl:datos->>no_agentes, mov_atd:datos->>his_mov_atd, mov_eta:datos->>his_mov_eta, mov_origen:datos->>his_mov_origen, fecha_estimada:datos->>fecha_estimada, ata, dias_libres_demora, mov_ata:datos->>his_mov_ata, type, telex_house_bl, telex_master_bl, revalidacion, mov_hbl:datos->>his_mov_hbl_telex, mov_mbl:datos->>his_mov_mbl_telex, mov_rev:datos->>his_mov_rev",
+          "id_booking, fecha, etd_atd, eta, mbl, buque, no_viaje, hbl:datos->>no_agentes, mov_atd:his_mov_atd, mov_eta:his_mov_eta, mov_origen:his_mov_origen, fecha_estimada:datos->>fecha_estimada, ata, dias_libres_demora, mov_ata:his_mov_ata, type, telex_house_bl, telex_master_bl, revalidacion, mov_hbl:his_mov_hbl_telex, mov_mbl:his_mov_mbl_telex, mov_rev:his_mov_rev",
         )
         .in("id_booking", lote),
       supabase.from("tracking_naviera").select("id_booking, naviera, eta_naviera, respuesta, referencia").eq("ok", true).in("id_booking", lote),
