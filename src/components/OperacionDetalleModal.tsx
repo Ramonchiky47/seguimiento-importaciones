@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { ESTADOS, explicarPropuestaDias, fechaCorta, hoyMexico, type EstadoHito, ataReal } from "@/lib/track";
+import { ESTADOS, explicarPropuestaDias, fechaCorta, hoyMexico, type EstadoHito, arriboReal } from "@/lib/track";
 import { NavieraDialog } from "@/components/NavieraDialog";
 import { type Evidencia } from "@/components/VerCorreo";
 import { PropuestoCelda } from "@/components/PropuestoCelda";
@@ -562,13 +562,21 @@ export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean })
                     <div className={`grid grid-cols-2 gap-2 sm:grid-cols-3 ${lcl ? "" : "lg:grid-cols-6"}`}>
                       {indicador("Type", texto(op.type))}
                       {indicador("ETA", fechaCorta(op.eta as string | null))}
-                      {indicador("ATA", fechaCorta(op.ata as string | null))}
+                      {op.naviera_en_camino === true
+                        ? indicador("ATA", "Sin confirmar", "text-amber-700 dark:text-amber-400")
+                        : indicador("ATA", fechaCorta(op.ata as string | null))}
                       {!lcl && indicador("Días libres", op.dias_libres_demora ? `${op.dias_libres_demora} días` : "—")}
                       {!lcl && indicador("Último día libre", fechaCorta(op.ultimo_dia_libre_demoras as string | null))}
                       {!lcl && indicador("Días demora", demoraTexto, demoraClase)}
                     </div>
                   );
                 })()}
+                {op.naviera_en_camino === true && (
+                  <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                    Cargolink tiene ATA {fechaCorta(op.ata as string | null)}, pero la naviera dice que el buque sigue en camino. Mientras tanto no cuenta como
+                    llegada ni corren los días libres; se corrige sola cuando la naviera reporte el arribo.
+                  </p>
+                )}
 
                 <section className="rounded-xl border border-slate-300 bg-white p-4 dark:border-slate-600 dark:bg-slate-900">
                   <h3 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-50">Datos generales</h3>
@@ -653,7 +661,7 @@ export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean })
                             const vineta = h === atdHito || Boolean(grupo);
                             const e = ESTADOS[h.estado] ?? ESTADOS.en_tiempo;
                             // Semáforo por fecha límite en Tránsito y Arribo (días libres y vacío conservan su estado).
-                            const sem = op && [2, 3, 4, 5, 6, 7, 8].includes(h.orden) && h.orden !== 2 ? semaforo(h, ataReal(op.ata)) : null;
+                            const sem = op && [2, 3, 4, 5, 6, 7, 8].includes(h.orden) && h.orden !== 2 ? semaforo(h, arriboReal(op)) : null;
                             const etapa = ETAPAS_CARGOLINK[ETAPA_POR_HITO[h.orden]];
                             const movEtapa = etapa ? datos[etapa.mov] : undefined;
                             // Finalizada: se puede corregir si Cargolink permite liberarla.
@@ -811,7 +819,7 @@ export function OperacionDetalleModal({ puedeEditar }: { puedeEditar: boolean })
                                       idBooking={idBooking}
                                       noBooking={String(op.no_booking ?? "")}
                                       actual={h.fecha_hecho}
-                                      minimo={ataReal(op.ata)}
+                                      minimo={arriboReal(op)}
                                       onGuardado={(mensaje) => {
                                         huboCambios.current = true;
                                         setEditando(null);

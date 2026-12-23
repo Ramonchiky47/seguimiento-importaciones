@@ -44,9 +44,9 @@ export async function GET(request: Request) {
     const lote = ids.slice(i, i + 200);
     const [{ data: o }, { data: t }] = await Promise.all([
       supabase
-        .from("operaciones_maritima")
+        .from("operaciones_maritima_vista")
         .select(
-          "id_booking, fecha, etd_atd, eta, mbl, buque, no_viaje, hbl:datos->>no_agentes, mov_atd:his_mov_atd, mov_eta:his_mov_eta, mov_origen:his_mov_origen, fecha_estimada:datos->>fecha_estimada, ata, dias_libres_demora, mov_ata:his_mov_ata, type, telex_house_bl, telex_master_bl, revalidacion, mov_hbl:his_mov_hbl_telex, mov_mbl:his_mov_mbl_telex, mov_rev:his_mov_rev",
+          "id_booking, naviera_en_camino, fecha, etd_atd, eta, mbl, buque, no_viaje, hbl:datos->>no_agentes, mov_atd:his_mov_atd, mov_eta:his_mov_eta, mov_origen:his_mov_origen, fecha_estimada:datos->>fecha_estimada, ata, dias_libres_demora, mov_ata:his_mov_ata, type, telex_house_bl, telex_master_bl, revalidacion, mov_hbl:his_mov_hbl_telex, mov_mbl:his_mov_mbl_telex, mov_rev:his_mov_rev",
         )
         .in("id_booking", lote),
       supabase.from("tracking_naviera").select("id_booking, naviera, eta_naviera, respuesta, referencia").eq("ok", true).in("id_booking", lote),

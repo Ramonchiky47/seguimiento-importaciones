@@ -46,6 +46,13 @@ export function ataReal(v: unknown, hoy = hoyMexico()): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && !s.startsWith("0000") && s <= hoy ? s : null;
 }
 
+// Arribo real del booking: además de lo anterior, la ATA no cuenta mientras la naviera diga que
+// el buque sigue en camino. La regla vive en la base (operaciones_maritima_vista.naviera_en_camino,
+// supabase/manual/2026-12-23_naviera_en_camino.sql). Ramón, 23 dic 2026.
+export function arriboReal(op: Record<string, unknown>, hoy = hoyMexico()): string | null {
+  return op.naviera_en_camino === true ? null : ataReal(op.ata, hoy);
+}
+
 // Estilo de tarjeta-filtro (igual que Operaciones Marítima / Pricing).
 export const TONO_TARJETA = {
   neutro: "bg-white border-slate-200",

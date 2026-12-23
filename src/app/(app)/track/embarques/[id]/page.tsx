@@ -53,7 +53,9 @@ export default async function EmbarqueTrackPage({ params }: { params: Promise<{ 
 
   // Medidor de días libres: del ATA al último día libre.
   const libres = Number(o.dias_libres_demora) || 0;
-  const ata = o.ata as string | null;
+  // La ATA no cuenta como arribo mientras la naviera diga que el buque sigue en camino (23 dic 2026).
+  const enCamino = op.naviera_en_camino === true;
+  const ata = enCamino ? null : (o.ata as string | null);
   const ultimo = o.ultimo_dia_libre_demoras as string | null;
   const regreso = o.regreso_vacio as string | null;
   const diasDemora = o.dias_demora as number | null;
@@ -192,7 +194,7 @@ export default async function EmbarqueTrackPage({ params }: { params: Promise<{ 
             </>
           ) : (
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              {ata ? "Sin días libres capturados en Cargolink." : "Aún sin ATA."}
+              {ata ? "Sin días libres capturados en Cargolink." : enCamino ? "La naviera dice que el buque sigue en camino: los días libres empiezan con el arribo real." : "Aún sin ATA."}
             </p>
           )}
         </section>

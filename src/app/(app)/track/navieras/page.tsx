@@ -3,6 +3,7 @@ import { MultiSelectFilter } from "@/components/MultiSelectFilter";
 import { createClient } from "@/lib/supabase/server";
 import { TrackEjecutivoFilter } from "@/components/TrackEjecutivoFilter";
 import { FilaOperacion } from "@/components/OperacionDetalleModal";
+import { FechaAta } from "@/components/FechaAta";
 import {
   EJECUTIVO_TODOS,
   SIN_EJECUTIVO,
@@ -35,6 +36,7 @@ type Fila = {
   etd_atd: string | null;
   eta: string | null;
   ata: string | null;
+  naviera_en_camino: boolean | null;
   pendientes: number;
   semaforo: EstadoHito;
   max_dias_atraso: number | null;
@@ -251,7 +253,7 @@ export default async function PorNavieraPage({
                         <td className="whitespace-nowrap px-3 py-2">{f.etapa}</td>
                         <td className="whitespace-nowrap px-3 py-2">{fechaCorta(f.etd_atd) || "—"}</td>
                         <td className="whitespace-nowrap px-3 py-2">{fechaCorta(f.eta) || "—"}</td>
-                        <td className="whitespace-nowrap px-3 py-2">{fechaCorta(f.ata) || "—"}</td>
+                        <td className="whitespace-nowrap px-3 py-2"><FechaAta ata={f.ata} enCamino={f.naviera_en_camino} /></td>
                         <td className="px-3 py-2">
                           <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${RASTREO[r].clase}`}>{RASTREO[r].label}</span>
                           {f.rastreo_fecha && <span className="ml-1.5 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{fechaHora(f.rastreo_fecha)}</span>}

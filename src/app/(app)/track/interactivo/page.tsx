@@ -91,7 +91,7 @@ export default async function TrackInteractivoBandeja({
       bloques.map((b) =>
         supabase
           .from("operaciones_maritima_vista")
-          .select("id_booking, datos, dias_libres_demora, ata, etd_atd, eta, status_booking")
+          .select("id_booking, datos, dias_libres_demora, ata, naviera_en_camino, etd_atd, eta, status_booking")
           .in("id_booking", b),
       ),
     ),

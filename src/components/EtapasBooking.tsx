@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { fechaCorta, hoyMexico, ataReal } from "@/lib/track";
+import { fechaCorta, hoyMexico, arriboReal } from "@/lib/track";
 import type { Propuesto } from "@/lib/propuestoHito";
 import { BotonDesconsolidacion, CapturaArribo, CapturaSalida, CapturaTransito, VentanaCaptura, resumenGrupo, semaforo, type HitoGrupo } from "@/components/CapturaGrupo";
 
@@ -60,7 +60,7 @@ export function EtapasBooking({
   const [abierta, setAbierta] = useState<Etapa | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const hoy = hoyMexico();
-  const ata = ataReal(op.ata, hoy);
+  const ata = arriboReal(op, hoy);
   const datos = (op.datos ?? {}) as Record<string, string>;
   // Sin ETD capturado pero con ATD: el ETD es la misma fecha del ATD (Ramón, 9 nov).
   const etd = fecha(datos.fecha_estimada) || fecha(op.etd_atd);

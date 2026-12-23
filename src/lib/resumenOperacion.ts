@@ -164,7 +164,9 @@ export function armarResumen(d: DatosResumen): ResumenArmado {
   }
   const atd = iso(op.etd_atd);
   if (atd) agregar({ fecha: atd, texto: "Zarpó (ATD)", fuente: "Cargolink", clave: true }, `atd|${atd}`);
-  const ata = iso(op.ata);
+  // La ATA no cuenta como arribo mientras la naviera diga que el buque sigue en camino (23 dic 2026).
+  const enCamino = op.naviera_en_camino === true;
+  const ata = enCamino ? null : iso(op.ata);
   if (ata && ata <= hoyIso) agregar({ fecha: ata, texto: "Arribó a destino (ATA)", fuente: "Cargolink", clave: true }, `ata|${ata}`);
   const vacio = iso(op.regreso_vacio);
   if (!lcl && vacio) agregar({ fecha: vacio, texto: "Regreso del contenedor vacío", fuente: "Cargolink", clave: true }, `vacio|${vacio}`);
@@ -217,6 +219,7 @@ export function armarResumen(d: DatosResumen): ResumenArmado {
   if (!(ata && ata <= hoyIso)) {
     if (eta && etaNav && eta !== etaNav) hoy.push(`ETA en Cargolink ${fechaCorta(eta)}; la naviera reporta ${fechaCorta(etaNav)}: hay que conciliarla.`);
     else if (eta || etaNav) hoy.push(`Llega a destino el ${fechaCorta(eta || etaNav)} (estimado${etaNav && eta === etaNav ? ", confirmado por la naviera" : ""}).`);
+    if (enCamino) hoy.push(`Cargolink tiene ATA ${fechaCorta(iso(op.ata))}, pero la naviera dice que el buque sigue en camino: no cuenta como arribo.`);
     if (!atd) hoy.push("Falta capturar el zarpe (ATD).");
   } else if (!lcl) {
     const dias = Number(op.dias_libres_demora ?? 0);

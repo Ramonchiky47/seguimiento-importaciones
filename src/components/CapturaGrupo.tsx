@@ -9,7 +9,7 @@
 // edición. Los avisos solo cuentan como hechos al finalizarse (sin notificar).
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { ataReal, fechaCorta, hoyMexico } from "@/lib/track";
+import { arriboReal, fechaCorta, hoyMexico } from "@/lib/track";
 import { guardarEtapaCargolink } from "@/app/(app)/operaciones-maritima/actions";
 import type { Propuesto } from "@/lib/propuestoHito";
 import { createClient } from "@/lib/supabase/client";
@@ -64,7 +64,7 @@ export function semaforo(h: HitoGrupo, ata: string | null, hoy = hoyMexico()): S
 export function resumenGrupo(grupo: string, op: Op): { texto: string; clase: string } {
   const hoy = hoyMexico();
   const eta = fecha(op.eta);
-  const ata = ataReal(op.ata, hoy);
+  const ata = arriboReal(op, hoy);
   if (grupo === "Transito") {
     if (ata) return { texto: `ETA ${fechaCorta(eta)} · arribó ${fechaCorta(ata)}`, clase: "text-green-700 dark:text-green-400" };
     if (!eta) return { texto: "Sin ETA: captúrala para calcular las fechas límite", clase: "text-violet-700 dark:text-violet-300" };
@@ -341,7 +341,7 @@ export function CapturaTransito({
   propuestos?: Record<number, Propuesto[]>;
 }) {
   const h = (orden: number) => hitos.find((x) => x.orden === orden);
-  const ata = ataReal(op.ata);
+  const ata = arriboReal(op);
   const sem = (orden: number) => {
     const x = h(orden);
     return x ? semaforo(x, ata) : undefined;
@@ -491,6 +491,7 @@ export function CapturaArribo({
 }) {
   const h = (orden: number) => hitos.find((x) => x.orden === orden);
   const ataIni = fecha(op.ata);
+  const arribo = arriboReal(op);
   const diasIni = Number(op.dias_libres_demora ?? 0) > 0 ? String(op.dias_libres_demora) : "";
   const [ata, setAta] = useState(ataIni);
   const [diasLibres, setDiasLibres] = useState(diasIni);
@@ -509,8 +510,8 @@ export function CapturaArribo({
   const [descon, setDescon] = useState("");
   const avisoHecho = Boolean(h(8)?.hecho);
   const { guardar, error, pending } = useGuardar(idBooking, String(op.no_booking ?? ""), onGuardado);
-  const semAta = h(7) ? semaforo(h(7)!, ataReal(ataIni)) : undefined;
-  const semAviso = h(8) ? semaforo(h(8)!, ataReal(ataIni)) : undefined;
+  const semAta = h(7) ? semaforo(h(7)!, arribo) : undefined;
+  const semAviso = h(8) ? semaforo(h(8)!, arribo) : undefined;
 
   const enviar = () => {
     const pasos: Paso[] = [];
@@ -563,7 +564,7 @@ export function CapturaArribo({
         Las propuestas (en morado) vienen de la naviera o del último correo: presiona <b>Usar</b> para pasarlas al campo y revísalas antes de guardar.
       </p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <CampoFecha label="① ATA - POD (arribo real)" valor={ata} onCambiar={setAta} sem={semAta} propuestas={propuestos?.[7]} cierre={{ mov: movAta, cambio: Boolean(ata) && ata !== ataIni, marcado: finAta, onCambiar: setFinAta }} ayuda={`Se espera en la ETA${op.eta ? ` (${fechaCorta(String(op.eta))})` : ""}`} />
+        <CampoFecha label="① ATA - POD (arribo real)" valor={ata} onCambiar={setAta} sem={semAta} propuestas={propuestos?.[7]} cierre={{ mov: movAta, cambio: Boolean(ata) && ata !== ataIni, marcado: finAta, onCambiar: setFinAta }} ayuda={op.naviera_en_camino === true ? `La naviera dice que sigue en camino: esta fecha es la ETA que copió Cargolink.` : `Se espera en la ETA${op.eta ? ` (${fechaCorta(String(op.eta))})` : ""}`} />
         <label className="flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-300">
           <span className="font-semibold">Días libres de demora</span>
           <input
@@ -589,7 +590,7 @@ export function CapturaArribo({
             label="③ Regreso de vacío"
             valor={vacio}
             onCambiar={setVacio}
-            sem={h(10) ? semaforo(h(10)!, ataReal(ataIni)) : undefined}
+            sem={h(10) ? semaforo(h(10)!, arribo) : undefined}
             cierre={{ mov: movVacio, cambio: Boolean(vacio) && vacio !== vacioIni, marcado: finVacio, onCambiar: setFinVacio }}
             ayuda={`Límite: último día libre${h(10)?.fecha_plan ? ` (${fechaCorta(h(10)?.fecha_plan)})` : ""}`}
           />
@@ -605,7 +606,7 @@ export function CapturaArribo({
               label="Desconsolidación (mercancía disponible)"
               valor={descon}
               onCambiar={setDescon}
-              sem={h(12) ? semaforo(h(12)!, ataReal(ataIni)) : undefined}
+              sem={h(12) ? semaforo(h(12)!, arribo) : undefined}
               ayuda={`Límite: ATA + 3 días${h(12)?.fecha_plan ? ` (${fechaCorta(h(12)?.fecha_plan)})` : ""}. Se registra en Track, no en Cargolink. Si fue hoy, usa el botón.`}
             />
           ))}

@@ -138,7 +138,7 @@ export function calcularTareas(
       }
     }
     // Aviso de ATA: sin banco o instrucciones, aunque no esté atrasado.
-    if (t.id === "aviso_ata" && estado !== "hecho" && estado !== "na" && op.ata) {
+    if (t.id === "aviso_ata" && estado !== "hecho" && estado !== "na" && op.ata && op.naviera_en_camino !== true) {
       const sinBanco = !datos.id_banco || datos.id_banco === "0";
       const sinInst = !datos.inst_revalidacion;
       if (sinBanco || sinInst) {

@@ -123,6 +123,7 @@ export function armarEmbarque(x: FilaPortal, hoy: string): Embarque {
   // La ETA es una fecha estimada, no la llegada: solo el ATA capturado cuenta como arribo,
   // y solo si su fecha ya llegó (Cargolink deja el ATA igual a la ETA a futuro). Si la
   // naviera reporta el arribo, manda su fecha.
+  // Mientras la naviera diga que sigue en camino, la base no entrega la ATA (naviera_en_camino, 23 dic 2026).
   const nata = fecha(x.nata ?? null);
   if (nata && nata <= hoy) ata = nata;
   if (ata && ata > hoy) ata = null;

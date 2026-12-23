@@ -217,8 +217,10 @@ export async function GET(request: Request) {
   const idsDias = [...new Set(todas.filter((p) => p.tipo === "dias").map((p) => p.id_booking))];
   const ataPorBooking = new Map<number, string>();
   if (idsDias.length) {
-    const { data: ops } = await supabase.from("operaciones_maritima").select("id_booking, ata").in("id_booking", idsDias);
-    for (const o of (ops ?? []) as { id_booking: number; ata: string | null }[]) if (o.ata) ataPorBooking.set(o.id_booking, String(o.ata).slice(0, 10));
+    // Tampoco cuenta la ATA que la naviera contradice (sigue en camino; 23 dic 2026).
+    const { data: ops } = await supabase.from("operaciones_maritima_vista").select("id_booking, ata, naviera_en_camino").in("id_booking", idsDias);
+    for (const o of (ops ?? []) as { id_booking: number; ata: string | null; naviera_en_camino: boolean | null }[])
+      if (o.ata && !o.naviera_en_camino) ataPorBooking.set(o.id_booking, String(o.ata).slice(0, 10));
   }
   const sinArribo = (p: Propuesta) => {
     const ata = ataPorBooking.get(p.id_booking);

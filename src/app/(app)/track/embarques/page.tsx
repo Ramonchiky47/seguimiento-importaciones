@@ -4,6 +4,7 @@ import { MultiSelectFilter } from "@/components/MultiSelectFilter";
 import { createClient } from "@/lib/supabase/server";
 import { TrackEjecutivoFilter } from "@/components/TrackEjecutivoFilter";
 import { FilaOperacion } from "@/components/OperacionDetalleModal";
+import { FechaAta } from "@/components/FechaAta";
 import { AsignarEjecutivoBoton } from "@/components/AsignarEjecutivoBoton";
 import { RegresarTablero } from "@/components/RegresarTablero";
 import {
@@ -43,6 +44,7 @@ type Embarque = {
   ejecutivo: string | null;
   eta: string | null;
   ata: string | null;
+  naviera_en_camino: boolean | null;
   dias_demora: number | null;
   etapa: string;
   alerta_dato: string | null;
@@ -74,7 +76,7 @@ export default async function EmbarquesPage({
   let query = supabase
     .from("track_embarques")
     .select(
-      "id_booking, no_booking, type, cliente, ejecutivo, eta, ata, dias_demora, etapa, pendientes, semaforo, max_dias_atraso, siguiente_hito, siguiente_fecha, status_booking, alerta_dato",
+      "id_booking, no_booking, type, cliente, ejecutivo, eta, ata, naviera_en_camino, dias_demora, etapa, pendientes, semaforo, max_dias_atraso, siguiente_hito, siguiente_fecha, status_booking, alerta_dato",
       { count: "exact" },
     );
   if (term) {
@@ -93,7 +95,7 @@ export default async function EmbarquesPage({
   if (estatusSel.codigos) query = query.in("status_booking", estatusSel.codigos);
   if (verActivo === "sin_eta") query = query.is("eta", null);
   if (verActivo === "sin_dias_libres") query = query.eq("sin_dias_libres", true);
-  if (verActivo === "sin_dias_arribo") query = query.eq("sin_dias_libres", true).not("ata", "is", null).lte("ata", hoyMexico());
+  if (verActivo === "sin_dias_arribo") query = query.eq("sin_dias_libres", true).not("ata", "is", null).lte("ata", hoyMexico()).eq("naviera_en_camino", false);
   if (verActivo === "sin_eta_zarpo") query = query.is("eta", null).not("etd_atd", "is", null).lte("etd_atd", hoyMexico());
   if (verActivo === "por_vencer") query = query.gte("dias_demora", -4).lte("dias_demora", -1);
   if (verActivo === "aviso_arribo") {
@@ -276,7 +278,7 @@ export default async function EmbarquesPage({
                     )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-center tabular-nums">{fechaCorta(f.eta)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-center tabular-nums">{fechaCorta(f.ata)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-center tabular-nums"><FechaAta ata={f.ata} enCamino={f.naviera_en_camino} /></td>
                   <td className="whitespace-nowrap px-3 py-2">
                     {f.siguiente_hito ? (
                       <>

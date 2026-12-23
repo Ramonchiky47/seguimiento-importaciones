@@ -4,6 +4,7 @@ import { MultiSelectFilter } from "@/components/MultiSelectFilter";
 import { createClient } from "@/lib/supabase/server";
 import { TrackEjecutivoFilter } from "@/components/TrackEjecutivoFilter";
 import { FilaOperacion } from "@/components/OperacionDetalleModal";
+import { FechaAta } from "@/components/FechaAta";
 import {
   EJECUTIVO_TODOS,
   SIN_EJECUTIVO,
@@ -35,6 +36,7 @@ type Fila = {
   etd_atd: string | null;
   eta: string | null;
   ata: string | null;
+  naviera_en_camino: boolean | null;
   naviera: string;
   rastreo_naviera: string | null;
   rastreo_fecha: string | null;
@@ -262,7 +264,7 @@ export default async function BandejaPage({
                 <td className="whitespace-nowrap px-3 py-2">{f.etapa}</td>
                 <td className="whitespace-nowrap px-3 py-2">{fechaCorta(f.etd_atd) || "—"}</td>
                 <td className="whitespace-nowrap px-3 py-2">{fechaCorta(f.eta) || "—"}</td>
-                <td className="whitespace-nowrap px-3 py-2">{fechaCorta(f.ata) || "—"}</td>
+                <td className="whitespace-nowrap px-3 py-2"><FechaAta ata={f.ata} enCamino={f.naviera_en_camino} /></td>
                 <td className="px-3 py-2">
                   {sel === "solo" ? (
                     <span className="whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">

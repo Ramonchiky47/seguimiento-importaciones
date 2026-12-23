@@ -34,6 +34,8 @@ export type OperacionCl = {
   mov_origen: string | null;
   fecha_estimada: string | null;
   ata: string | null;
+  // La naviera da una ETA posterior a la ATA: el buque sigue en camino (operaciones_maritima_vista).
+  naviera_en_camino?: boolean | null;
   dias_libres_demora: number | string | null;
   mov_ata: string | null;
   type: string | null;
@@ -266,6 +268,7 @@ export function cambiosDesdeCorreo(
     const ata = op.ata?.slice(0, 10) ?? "";
     if (!Number.isInteger(n) || n < 1 || n > 60) no("Días libres", diasTxt, "No es un número de días claro (1 a 60).");
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(ata) || ata.startsWith("0000") || ata > hoy) no("Días libres", diasTxt, "Aún no hay arribo (ATA) capturado; Cargolink lo pide para guardar los días libres.");
+    else if (op.naviera_en_camino) no("Días libres", diasTxt, "La naviera dice que el buque sigue en camino; se guardan cuando llegue.");
     else if (op.mov_ata === "FINALIZADO") no("Días libres", diasTxt, "La etapa ATA ya está finalizada en Cargolink.");
     else if (inestable(d, "dias_libres_n") || inestable(d, "dias_libres")) no("Días libres", diasTxt, "Cambia de ida y vuelta en la cadena de correos.");
     else cambios.push({ etapa: "ata", valores: { dias_demora: String(n) }, detalle: `Días libres ${n} (correo: "${diasTxt}")` });
