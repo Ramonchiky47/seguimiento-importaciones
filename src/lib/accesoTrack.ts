@@ -15,8 +15,12 @@ export const accesoCompletoTrack = cache(async (): Promise<boolean> => {
   return CUENTAS_COMPLETAS.includes((data.user?.email ?? "").toLowerCase());
 });
 
-// Ramón (18 dic 2026): el reporte directivo de operaciones también lo ven Adriana Ávila y Jair Pineda.
-const CUENTAS_REPORTE_DIRECTIVO = ["adriana.avila@av2logistics.com", "jair.pineda@av2logistics.com"];
+// Ramón (18 dic 2026): el reporte directivo de operaciones también lo ven Adriana Ávila, Jair Pineda y (28 dic) Regina Villebardet.
+const CUENTAS_REPORTE_DIRECTIVO = [
+  "adriana.avila@av2logistics.com",
+  "jair.pineda@av2logistics.com",
+  "regina.villebardet@av2logistics.com",
+];
 
 export const accesoReporteDirectivo = cache(async (): Promise<boolean> => {
   if (await accesoCompletoTrack()) return true;
